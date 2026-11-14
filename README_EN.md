@@ -154,6 +154,15 @@ Notes:
 - A single request that does not answer is cut off after **90 seconds** for translation and **120 seconds** for image extraction. A request that was cut off is not re-sent automatically.
 - Stopping or timing out only makes the browser stop waiting. It does not guarantee that the provider stops processing, or that charges or free-quota usage are cancelled.
 
+## Action Results and Duplicate Rows
+
+A short summary. The Japanese [README.md](README.md) has the full steps, with the exact Japanese button names (sections 操作の結果の表示, 重複した行の扱い and 辞書に保存しない訳).
+
+- **Results next to the button**: The results of **Save edits to user dictionary**, **Add all to dictionary**, **Remove duplicate clubs** and other actions appear next to the button you pressed. When that result area is off-screen, a temporary copy is shown inside the screen for a few seconds. Showing a result does not itself scroll the page or move focus (the action itself, such as redrawing the table, may still move things).
+- **Same-notation readings are not saved**: **Save edits to user dictionary** and **Add all to dictionary** do not save a reading that differs from the source only in upper/lower case, spaces or full-width/half-width characters (for example `Porto` → `ＰＯＲＴＯ`). The review table, the `.lnc` rows and your existing dictionary entries are not removed.
+- **Translation vs. cleaning up rows**: Within one run, rows that would send exactly the same request to the AI share a single request, and every original row and ID stays. This does not guarantee exactly one send: retries of missed batch items or after rate limits can send the same request again. **Remove duplicate clubs** is different: after you confirm, it removes from the review table only the later club rows whose source club name, ID and content are all identical to an earlier row. Rows with the same name but a different ID, or with different content, stay.
+- **Output**: Removing duplicates does not change output you have already generated. Press **Generate .lnc code** again to get a `.lnc` from the cleaned-up table. The review table has no dedicated undo for the removal; your original input is kept.
+
 ## Dictionary and User Dictionary
 
 - **There is no built-in dictionary**: The built-in dictionary was retired in v2.0.0. Only words you saved to your user dictionary (including words copied into the Dictionary Manager) are translated from a dictionary; everything else goes to the AI.
@@ -304,7 +313,8 @@ The translation target itself is fixed to **Japanese katakana**.
 - Seven UI layouts and an Auto / Light / Dark colour theme (see [UI Layouts and Colour Theme](#ui-layouts-and-colour-theme))
 - Batch translation (15 / 20 / 10 / 1 items per request); missed items are retried one by one
 - Dictionary-only translation (no API key needed when no row has to go to the AI)
-- Automatic duplicate reuse
+- Automatic duplicate reuse (identical AI requests in one run are combined; rows and IDs stay)
+- **Remove duplicate clubs** for identical club rows (see [Action Results and Duplicate Rows](#action-results-and-duplicate-rows))
 - Automatic work save/restore (start over with **Clear**)
 - Stop translation/extraction (see [Stop, Re-run and Time Limits](#stop-re-run-and-time-limits))
 - Add all results to the user dictionary
