@@ -41,7 +41,7 @@
   #main-content:focus, [data-view-id]:focus, h1:focus, h2:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-    .spinner { animation: none !important; opacity: 1; } .copy-ok { animation: none !important; opacity: 1; }
+    .spinner { animation: none !important; opacity: 1; }
   }
   a { color: var(--primary-text); }
   .header-logo { font-family: var(--font-display); font-weight: 700; line-height: 1; color: var(--text); white-space: nowrap; }
@@ -107,6 +107,7 @@
   #model-status[data-state="error"] { color: var(--danger); }
   #model-status[data-state="error"]::before { background: var(--danger); }
   .model-status-row:has(#model-status[data-state="error"]) { background: var(--danger-soft); border-color: var(--danger-line); }
+  /* ボタンを状態の文の前に置く: 文が長くなっても（取得中 → 件数・時刻）押したボタンは動かない */
   .model-refresh-btn { margin-inline-start: auto; }
   .model-refresh-btn[aria-disabled="true"] { opacity: 0.55; cursor: progress; }
   .model-refresh-btn[aria-disabled="true"] .ico-refresh { animation: spin 0.9s linear infinite; }
@@ -134,7 +135,6 @@
   .dot.active { background: var(--warn); animation: pulse 1s infinite; } .dot.done { background: var(--primary-text); } .dot.error { background: var(--danger); }
   @keyframes pulse { 50% { opacity: 0.35; } } @keyframes spin { to { transform: rotate(360deg); } }
   .spinner { inline-size: 14px; block-size: 14px; border: 2px solid var(--line); border-block-start-color: var(--primary-text); border-radius: 50%; animation: spin 0.7s linear infinite; flex: none; }
-  @keyframes fadeOut { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } .copy-ok { animation: fadeOut 1.8s forwards; }
 
   /* screenshot */
   .drop-zone { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r); background: var(--surface-2); cursor: pointer; }
@@ -172,19 +172,37 @@
   .review-confirm.btn { min-height: 28px; padding: 0 10px; font-size: 12px; margin-inline-start: 6px; }
   #table-area > .btn-row:last-child { margin-top: 12px !important; }
   #table-area > .btn-row:last-child .btn { min-height: 32px; font-size: 12.5px !important; }
-  /* 「全件を辞書に追加」の結果。操作行のすぐ上に高さを先に取っておき、結果が出ても押したボタンを動かさない。 */
-  /* 取っておく高さは画面幅ではなく、この欄自体の幅で決める（Studio の 3 列表示などでは画面が広くても欄が狭い）。 */
-  .save-result { container-type: inline-size; margin: 10px 0 0; }
-  .save-result-slot { display: flex; align-items: flex-start; min-block-size: calc(1.5em + 6px); font-size: 12.5px; line-height: 1.5; }
+  /* 操作の結果欄（showOpResult）。どのグループでも押したボタンの後ろ（同じ行の最後か、すぐ下）に置くので、
+     結果が出ても押したボタンは動かない。空のあいだは高さを取らない（読み上げのため欄そのものは消さない）。
+     inline-size の containment で、長い結果が行やツールバーの幅を広げることもない。 */
+  .save-result { container-type: inline-size; }
+  .save-result-slot { display: flex; align-items: flex-start; font-size: 12.5px; line-height: 1.5; }
   .save-result-msg { display: flex; align-items: flex-start; gap: 6px; max-inline-size: 100%; padding: 2px 8px; border: 1px solid; border-radius: var(--r-sm); animation: saveResultIn 0.3s ease-out; }
   .save-result-msg svg { flex: none; margin-block-start: 0.2em; }
   .save-result-msg time, .save-result-nth { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .save-result-slot[data-state="success"] .save-result-msg { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary-text) 40%, transparent); color: var(--primary-text); }
-  .save-result-slot[data-state="warn"] .save-result-msg { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
-  .save-result-slot[data-state="error"] .save-result-msg { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+  :is(.save-result-slot, .op-float)[data-state="success"] .save-result-msg { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary-text) 40%, transparent); color: var(--primary-text); }
+  :is(.save-result-slot, .op-float)[data-state="warn"] .save-result-msg { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+  :is(.save-result-slot, .op-float)[data-state="error"] .save-result-msg { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+  :is(.save-result-slot, .op-float):is([data-state="cancel"], [data-state="info"], [data-state="busy"]) .save-result-msg { background: var(--surface-2); border-color: var(--line-strong); color: var(--text); }
+  :is(.save-result-slot, .op-float)[data-state="busy"] .save-result-msg svg { animation: opSpin 1.2s linear infinite; }
+  /* 結果欄が画面に見えないときの一時表示（opFloat）。最上位の層に出し、ポインターは下へ通す。
+     色の付いた背景は半透明なので、下の文字が透けないよう不透明な面の上に重ねる。 */
+  .op-float { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; overflow: visible; inline-size: max-content; block-size: auto; z-index: 2147483000; pointer-events: none; color: var(--text); background: var(--surface); border-radius: var(--r-sm); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--line-strong); font-size: 12.5px; line-height: 1.5; }
+  .op-float[hidden] { display: none; }
+  .op-float .save-result-msg { padding: 5px 10px; }
+  .op-name { font-weight: 700; }
+  .op-note { display: block; }
   @keyframes saveResultIn { from { opacity: 0.25; } to { opacity: 1; } }
-  @container (max-width: 470px) { .save-result-slot { min-block-size: calc(3em + 6px); } }
-  @container (max-width: 250px) { .save-result-slot { min-block-size: calc(6em + 6px); } }
+  @keyframes opSpin { to { transform: rotate(360deg); } }
+  /* 行（flex / grid）の中では 1 行ぶんを独占する。行の外に置く欄（画像欄・辞書マネージャー）は少し離す。 */
+  .op-result { flex: 1 0 100%; grid-column: 1 / -1; margin: 0; min-inline-size: 0; }
+  .op-result-after { margin-block-start: 8px; }
+  .op-result-after:has(> .save-result-slot:empty) { margin-block-start: 0; }
+  /* 画像を付けて抽出ボタンが出ているあいだだけ、画像欄の結果欄に 2 行ぶんを取っておく。画像欄はペインや
+     ページの末尾に来ることが多く、末尾までスクロールしてボタンを押すと、ボタンの下に出た結果が画面の外になる。 */
+  .field-shot:has(> #extract-row[style*="flex"]) > .op-result-after { margin-block-start: 8px; }
+  .field-shot:has(> #extract-row[style*="flex"]) > .op-result-after > .save-result-slot { min-block-size: calc(3em + 6px); }
+  @container (max-width: 360px) { .field-shot:has(> #extract-row[style*="flex"]) > .op-result-after > .save-result-slot { min-block-size: calc(4.5em + 6px); } }
   .empty-state { display: grid; justify-items: center; gap: 8px; padding: 32px 16px; color: var(--text-3); font-size: 13px; text-align: center; border: 1px dashed var(--line); border-radius: var(--r); }
   .empty-icon { inline-size: 26px; block-size: 26px; color: var(--text-3); opacity: 0.8; }
   .output-textarea { min-height: 220px; background: var(--code-bg); font-size: 12.5px; line-height: 1.7; }
@@ -655,6 +673,9 @@ html[data-layout="matchday"] { scroll-padding-bottom: max(calc(var(--tab-h) + 16
 :root[data-layout="studio"] .pane-foot .run-bar { gap: 6px; }
 :root[data-layout="studio"] .pane-foot .btn-run { flex: 1 1 auto; }
 :root[data-layout="studio"] .pane-foot .push { margin-inline-start: 0; }
+/* 入力ペインの下端の操作欄はペインの底に貼り付いていて、伸びると上へ伸びる。ここだけ結果欄をボタンの上に
+   見せる（出ても押したボタンが上へ動かない）。760px 以下はペインが普通の流れになるので、ボタンの下のまま。 */
+@media (min-width: 761px) { :root[data-layout="studio"] .pane-foot .run-bar > .op-result { order: -1; } }
 :root[data-layout="studio"] .pane-input .drop-sub { display: none; }
 :root[data-layout="studio"] .pane-input .field-raw > .hint { display: none; }
 :root[data-layout="studio"] .desc { font-size: 12px; color: var(--text-3); }
@@ -1283,7 +1304,8 @@ html[data-layout="board"] { scroll-padding-top: max(76px, var(--bar-top-live, 0p
 :root[data-layout="board"] .b-composer #raw-input { min-height: 96px; height: 124px; border: 0; padding: 4px 2px; background: transparent; font-size: 13.5px; resize: vertical; }
 :root[data-layout="board"] .b-composer #raw-input:focus-visible { outline: none; }
 :root[data-layout="board"] .b-composer .field-raw .hint { font-size: 12px; }
-:root[data-layout="board"] .b-comp-actions { grid-column: 2; grid-row: 2; align-self: end; }
+/* 上に揃える: 下に揃えると、実行の結果欄（ボタンの下）が出たときに列が上へ伸びて押したボタンが動く */
+:root[data-layout="board"] .b-comp-actions { grid-column: 2; grid-row: 2; align-self: start; }
 :root[data-layout="board"] .b-comp-actions .run-bar { flex-direction: column; align-items: stretch; inline-size: 220px; gap: 6px; }
 :root[data-layout="board"] .b-comp-actions .run-bar .btn-run { min-height: 50px; font-size: 15px; border-radius: 14px; box-shadow: 0 10px 22px -10px var(--primary); }
 :root[data-layout="board"] .b-comp-actions .push { margin-inline-start: 0; }
@@ -1918,8 +1940,8 @@ html[data-layout="programme"] { scroll-padding-top: max(64px, var(--bar-top-live
     </select>
   </div>
   <div class="model-status-row">
-    <div class="hint" id="model-status" role="status" data-state="idle">APIキーを入力すると、利用可能なモデルを自動取得します。</div>
     <button type="button" class="btn btn-sm model-refresh-btn" id="model-refresh-btn" aria-disabled="false" onclick="onModelRefreshClick()"><svg class="ico-refresh" width="16" height="16" aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="btn_refresh_models">モデルを再取得</span></button>
+    <div class="hint" id="model-status" role="status" data-state="idle">APIキーを入力すると、利用可能なモデルを自動取得します。</div>
   </div>
   <div class="hint hint-model" data-i18n="hint_model">※ 「quota / limit: 0」エラーが出る場合は別のモデルを選んでください。</div>
 </div>
@@ -2005,15 +2027,17 @@ html[data-layout="programme"] { scroll-padding-top: max(64px, var(--bar-top-live
   <div class="btn-row" id="extract-row" style="display:none;">
     <button class="btn" id="extract-btn" aria-disabled="false" onclick="extractFromImages()"><svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="btn_extract">画像からクラブ名とIDを抽出</span></button>
     <button class="btn btn-stop" id="extract-stop-btn" onclick="requestCancel()" style="display:none;"><svg width="16" height="16" aria-hidden="true"><use href="#i-stop"/></svg><span data-i18n="btn_stop">停止</span></button>
-    <button class="btn btn-ghost" onclick="clearImages()" data-i18n="btn_clearimg">画像をクリア</button>
+    <button class="btn btn-ghost" onclick="onClearImagesClick()" data-i18n="btn_clearimg">画像をクリア</button>
   </div>
+  <div class="save-result op-result op-result-after"><div class="save-result-slot" id="op-result-shot" role="status" aria-live="polite" aria-atomic="true"></div></div>
 </div>
 <div class="action-bar run-bar" data-part="RUN">
   <button class="btn btn-primary btn-run" onclick="runParse()"><svg width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="btn_run">解析して翻訳開始</span></button>
   <button class="btn btn-stop" id="stop-btn" onclick="requestCancel()" style="display:none;"><svg width="16" height="16" aria-hidden="true"><use href="#i-stop"/></svg><span data-i18n="btn_stop">停止</span></button>
   <button class="btn push" onclick="document.getElementById('lnc-import').click()"><svg width="16" height="16" aria-hidden="true"><use href="#i-file-in"/></svg><span data-i18n="btn_importlnc">.lncを読み込み</span></button>
   <input type="file" id="lnc-import" accept=".lnc,.txt,text/plain" style="display:none;" onchange="importLnc(event)">
-  <button class="btn btn-ghost" onclick="clearAll()"><svg width="16" height="16" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="btn_clear">クリア</span></button>
+  <button class="btn btn-ghost" onclick="onClearAllClick()"><svg width="16" height="16" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="btn_clear">クリア</span></button>
+  <div class="save-result op-result"><div class="save-result-slot" id="op-result-run" role="status" aria-live="polite" aria-atomic="true"></div></div>
 </div>
 <div class="status-bar" id="status-bar" data-part="STATUS">
   <div class="dot" id="status-dot"></div>
@@ -2046,7 +2070,8 @@ html[data-layout="programme"] { scroll-padding-top: max(64px, var(--bar-top-live
   <button class="btn btn-primary btn-gen" onclick="generateLnc()"><svg width="16" height="16" aria-hidden="true"><use href="#i-code"/></svg><span data-i18n="btn_gen">.lncコード生成</span></button>
   <button class="btn" onclick="copyOutput()" id="copy-btn"><svg width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="btn_copy">クリップボードにコピー</span></button>
   <button class="btn btn-save-lnc" onclick="downloadLnc()"><svg width="16" height="16" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="btn_savelnc">.lncファイルで保存</span></button>
-  <button class="btn btn-ghost push" id="errlog-btn" onclick="downloadErrorLog()" style="display:none;"><svg width="16" height="16" aria-hidden="true"><use href="#i-alert"/></svg><span class="errlog-label">エラーログ</span></button>
+  <button class="btn btn-ghost push" id="errlog-btn" onclick="downloadErrorLog(this)" style="display:none;"><svg width="16" height="16" aria-hidden="true"><use href="#i-alert"/></svg><span class="errlog-label">エラーログ</span></button>
+  <div class="save-result op-result"><div class="save-result-slot" id="op-result-out" role="status" aria-live="polite" aria-atomic="true"></div></div>
 </div>
 <label class="visually-hidden" for="output" data-i18n="step3_title" data-part="OUTPUT">出力 — .lnc コード</label>
 <textarea class="output-textarea" id="output" placeholder='; ここに .lnc コードが生成されます&#10;; SHORT名を空欄にすると LONG と同じ値で出力されます&#10;; 例（SHORT名を入力した場合）:&#10;; "CLUB_LONG_NAME_CHANGE" 1101637 "ヴィキングル レイキャヴィーク"&#10;; "CLUB_SHORT_NAME_CHANGE" 1101637 "ヴィキングル"' oninput="updateOutputInfo()" data-part="OUTPUT"></textarea>
@@ -2060,11 +2085,12 @@ html[data-layout="programme"] { scroll-padding-top: max(64px, var(--bar-top-live
         <div class="m-head"><svg width="20" height="20" aria-hidden="true" class="m-ico"><use href="#i-dict"/></svg><h2 id="dict-title"><span data-i18n="label_dictmgmt" data-part="DICT_TITLE">ユーザー辞書の管理</span>
 <span id="dict-count" data-part="DICT_TITLE"></span>
 </h2><div class="m-end"><div class="dict-toolbar" data-part="DICT_TOOLS">
-  <button class="btn btn-sm" onclick="downloadUserDict()"><svg width="16" height="16" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="btn_dictdl">辞書をダウンロード</span></button>
+  <button class="btn btn-sm" onclick="downloadUserDict(this)"><svg width="16" height="16" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="btn_dictdl">辞書をダウンロード</span></button>
   <button class="btn btn-sm" data-dict-import onclick="document.getElementById('dict-import-1').click()"><svg width="16" height="16" aria-hidden="true"><use href="#i-upload"/></svg><span data-i18n="btn_dictimport">辞書をインポート</span></button>
   <input type="file" id="dict-import-1" accept=".json,application/json" style="display:none;" onchange="importUserDict(event)">
-  <button class="btn btn-sm" onclick="cleanupUserDict()"><svg width="16" height="16" aria-hidden="true"><use href="#i-broom"/></svg><span data-i18n="btn_dictcleanup">カタカナだけの不要エントリを掃除</span></button>
+  <button class="btn btn-sm" onclick="cleanupUserDict(this)"><svg width="16" height="16" aria-hidden="true"><use href="#i-broom"/></svg><span data-i18n="btn_dictcleanup">カタカナだけの不要エントリを掃除</span></button>
   <button class="btn btn-sm" id="open-dict-manager" type="button" aria-expanded="false" aria-controls="fm-dict-manager"><svg width="16" height="16" aria-hidden="true"><use href="#i-table"/></svg><span data-i18n="btn_dictmanager">辞書マネージャー</span></button>
+  <div class="save-result op-result"><div class="save-result-slot" id="op-result-dict" role="status" aria-live="polite" aria-atomic="true"></div></div>
 </div>
 </div><p class="desc" data-i18n="hint_dictmgmt">辞書をJSONで保存・読み込みできます。別のPCへの移行や、仲間との共有・バックアップに使えます。</p>
 </div>
@@ -2672,6 +2698,7 @@ html[data-layout="programme"] { scroll-padding-top: max(64px, var(--bar-top-live
 </div>
 </dialog>
 <div id="layout-live" class="visually-hidden" role="status" aria-live="polite"></div>
+<div id="op-live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 <script type="application/json" id="layout-meta">[{"id":"matchday","name":"Matchday Desk","accent":"#0d6b45","steps":{"setup":"ai-title","input":"sec-input","review":"sec-review","output":"sec-output","dict":"dict"},"viewSteps":{"settings":"setup","dict":"dict"},"scrollSteps":["input","review","output"]},{"id":"studio","name":"Split Studio","accent":"#0b5cd5","steps":{"setup":"settings","input":"input","review":"review","output":"output","dict":"dict"},"viewSteps":{"settings":"setup","dict":"dict","input":"input","review":"review","output":"output"},"scrollSteps":[]},{"id":"guide","name":"Kickoff Guide","accent":"#0b6e64","steps":{"setup":"setup","input":"input","review":"review","output":"output","dict":"dict"},"viewSteps":{"setup":"setup","input":"input","review":"review","output":"output","dict":"dict"},"scrollSteps":[]},{"id":"deck","name":"Command Deck","accent":"#974405","steps":{"setup":"ch-setup","input":"ch-input","review":"ch-review","output":"ch-output","dict":"dict"},"viewSteps":{},"scrollSteps":["setup","input","review","output","dict"]},{"id":"board","name":"Review Board","accent":"#4f46e5","steps":{"setup":"tile-conn","input":"b-intake","review":"h-queue","output":"h-out","dict":"dict"},"viewSteps":{"dict":"dict"},"scrollSteps":["input","review"]},{"id":"rail","name":"Clubhouse Rail","accent":"#1d3a8a","steps":{"setup":"setup","input":"input","review":"review","output":"output","dict":"dict"},"viewSteps":{"setup":"setup","input":"input","review":"review","output":"output","dict":"dict"},"scrollSteps":[]},{"id":"programme","name":"Programme","accent":"#84163a","steps":{"setup":"ch-setup","input":"ch-input","review":"ch-review","output":"ch-output","dict":"dict"},"viewSteps":{},"scrollSteps":["setup","input","review","output","dict"]}]</script>
 <script>
 // ============================
@@ -2764,7 +2791,7 @@ const I18N = {
     msg_confirm_resetdict: "ユーザー辞書をすべて削除しますか？",
     msg_resetdict: "ユーザー辞書をリセットしました。",
     msg_dict_empty: "ユーザー辞書が空です。先に単語を保存してください。",
-    msg_dict_dl: (n) => `ユーザー辞書 (${n} 件) をダウンロードしました。`,
+    msg_dict_dl: (n) => `ユーザー辞書（${n} 件）のダウンロードを開始しました。`,
     msg_json_fail: "JSONの読み込みに失敗しました。ファイル形式を確認してください。",
     msg_badformat: "辞書の形式が正しくありません（オブジェクト形式である必要があります）。",
     msg_no_entries: "有効な辞書エントリが見つかりませんでした。",
@@ -2780,10 +2807,10 @@ const I18N = {
     msg_parse_first: "先にデータを解析してください。",
     msg_copy_ok: "コピー完了！",
     msg_copy_fail: "クリップボードへのコピーに失敗しました。手動でコピーしてください。",
-    msg_lnc_saved: "club_names.lnc を保存しました。",
+    msg_lnc_saved: "club_names.lnc のダウンロードを開始しました。保存されたかはブラウザのダウンロード表示で確認してください。",
     btn_errlog: (n) => `エラーログ (${n})`,
     errlog_empty: "記録されたエラーはありません。",
-    errlog_saved: (n) => `エラーログ（${n}件）を fm-lnc-gen-error.log に保存しました。`,
+    errlog_saved: (n) => `エラーログ（${n} 件）のダウンロードを開始しました（fm-lnc-gen-error.log）。`,
     msg_uncaught: "エラーが発生しました",
     msg_uncaught_full: (m) => `予期しないエラーが発生しました: ${m}　「エラーログ」から詳細を保存できます。`,
     warn_invalid: (n, sample) => `${n} 行を読み取れませんでした（末尾の数値ID無し等）。例 ${sample}`,
@@ -2800,6 +2827,22 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `保存できる項目がありません（保存できない ${sk} 件は除外）。`,
     msg_savealldict_fail: "辞書に保存できませんでした。何も保存されていません。",
     msg_savealldict_press: (n) => `${n} 回目`,
+    msg_dict_same_note: (n) => `原文と訳が同じ表記の ${n} 件は辞書に保存していません。`,
+    btn_dedupe_clubs: "重複クラブを削除",
+    msg_dedupe_confirm: (n) => `同じクラブ名・同じ ID の重複行 ${n} 行を表から削除します（最初の行は残します）。よろしいですか？`,
+    msg_dedupe_done: (n) => `重複の ${n} 行を削除しました。`,
+    msg_dedupe_none: "削除できる重複はありません。",
+    msg_dedupe_kept_diff: (n) => `訳・手修正・確認状態などが異なるため ${n} 行は残しました。`,
+    msg_dedupe_cancelled: "取り消しました。表は変更していません。",
+    msg_dedupe_busy: "翻訳の実行中は重複を削除できません。終わってからもう一度押してください。",
+    msg_dedupe_regen: (b) => `出力欄は整理前の内容のままです。.lnc を作り直すには「${b}」を押してください。`,
+    op_busy: "実行中…", op_busy_run: "解析・翻訳を実行中…", op_busy_extract: (n) => `画像 ${n} 枚を読み取り中…`, op_busy_read: "ファイルを読み込み中…", op_finished: "終了しました。", op_paste_image: "画像の貼り付け（Ctrl+V）",
+    msg_clear_done: "入力・結果・出力をクリアしました。", msg_clear_none: "クリアする内容はありません。",
+    msg_imgclear_done: (n) => `画像 ${n} 枚を外しました。`, msg_img_none: "画像ファイルではないため、追加していません。",
+    msg_gen_done: (n) => `${n} 行の .lnc コードを生成しました。`, msg_gen_none: "出力できる行がありません（訳が空か、すべて除外されました）。",
+    msg_file_read_fail: "ファイルを読み込めませんでした。", msg_op_cancelled_nochange: "取り消しました。辞書は変更していません。",
+    msg_savedict_none: "保存する行がありません。手で直した行だけを保存します。", msg_savedict_none_skip: (sk) => `保存できる行がありません（原語が無い ${sk} 件は除外）。`,
+    warn_transfail_rows: (n) => `AI 翻訳に失敗した行が ${n} 件あります。表で確認してください。`,
     msg_restored: (n, mins) => `前回の作業を復元しました（${n} 件・約${mins}分前）。新しく始めるには「クリア」。`,
     msg_restored_review: (n, held, mins) => `前回の作業を復元しました（${n} 件・約${mins}分前）。旧版で作られた訳のうち ${held} 件は「要確認」です。「解析して翻訳開始」で訳し直すか、行ごとに「確認」するまで .lnc に出力しません。前回の出力欄は復元していません（元のデータは保存してあります）。`,
     warn_review_skipped: (n) => `「要確認」の ${n} 件は .lnc に出力していません。訳し直すか、行ごとに「確認」してください。`,
@@ -2928,7 +2971,7 @@ const I18N = {
     msg_confirm_resetdict: "Delete the entire user dictionary?",
     msg_resetdict: "User dictionary reset.",
     msg_dict_empty: "User dictionary is empty. Save some words first.",
-    msg_dict_dl: (n) => `Downloaded user dictionary (${n} entries).`,
+    msg_dict_dl: (n) => `Started downloading the user dictionary (${n} entries).`,
     msg_json_fail: "Failed to read JSON. Check the file format.",
     msg_badformat: "Invalid dictionary format (must be an object).",
     msg_no_entries: "No valid dictionary entries found.",
@@ -2944,10 +2987,10 @@ const I18N = {
     msg_parse_first: "Parse data first.",
     msg_copy_ok: "Copied!",
     msg_copy_fail: "Failed to copy to clipboard. Please copy manually.",
-    msg_lnc_saved: "Saved club_names.lnc.",
+    msg_lnc_saved: "Started downloading club_names.lnc. Check your browser's downloads to confirm it was saved.",
     btn_errlog: (n) => `Error log (${n})`,
     errlog_empty: "No errors have been recorded.",
-    errlog_saved: (n) => `Saved error log (${n} entries) to fm-lnc-gen-error.log.`,
+    errlog_saved: (n) => `Started downloading the error log (${n} entries, fm-lnc-gen-error.log).`,
     msg_uncaught: "An error occurred",
     msg_uncaught_full: (m) => `An unexpected error occurred: ${m}  You can save details from the "Error log" button.`,
     warn_invalid: (n, sample) => `Could not read ${n} line(s) (e.g. no trailing numeric ID). Sample ${sample}`,
@@ -2964,6 +3007,22 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `Nothing could be saved (${sk} skipped).`,
     msg_savealldict_fail: "Could not save to the dictionary. Nothing was saved.",
     msg_savealldict_press: (n) => `#${n}`,
+    msg_dict_same_note: (n) => `${n} not saved: the translation is written the same as the original.`,
+    btn_dedupe_clubs: "Remove duplicate clubs",
+    msg_dedupe_confirm: (n) => `Remove ${n} duplicate ${n === 1 ? 'row' : 'rows'} (same club name and same ID) from the table? The first row is kept.`,
+    msg_dedupe_done: (n) => `Removed ${n} duplicate ${n === 1 ? 'row' : 'rows'}.`,
+    msg_dedupe_none: "No duplicates to remove.",
+    msg_dedupe_kept_diff: (n) => `Kept ${n} ${n === 1 ? 'row' : 'rows'} whose translation, hand edit or review state differs.`,
+    msg_dedupe_cancelled: "Cancelled. The table was not changed.",
+    msg_dedupe_busy: "Duplicates cannot be removed while a translation is running. Press again when it has finished.",
+    msg_dedupe_regen: (b) => `The output box still shows the code from before the clean-up. Press "${b}" to rebuild it.`,
+    op_busy: "Working…", op_busy_run: "Parsing and translating…", op_busy_extract: (n) => `Reading ${n} image(s)…`, op_busy_read: "Reading the file…", op_finished: "Finished.", op_paste_image: "Paste image (Ctrl+V)",
+    msg_clear_done: "Cleared the input, results and output.", msg_clear_none: "Nothing to clear.",
+    msg_imgclear_done: (n) => `Removed ${n} image(s).`, msg_img_none: "No image files were found, so nothing was added.",
+    msg_gen_done: (n) => `Generated ${n} lines of .lnc code.`, msg_gen_none: "No lines to output (translations are empty or all were excluded).",
+    msg_file_read_fail: "Could not read the file.", msg_op_cancelled_nochange: "Cancelled. Your dictionary was not changed.",
+    msg_savedict_none: "Nothing to save. Only rows you edited are saved.", msg_savedict_none_skip: (sk) => `Nothing to save (skipped ${sk} with no source term).`,
+    warn_transfail_rows: (n) => `AI translation failed for ${n} row(s). Check them in the table.`,
     msg_restored: (n, mins) => `Restored your previous work (${n} rows, ~${mins} min ago). Use "Clear" to start fresh.`,
     msg_restored_review: (n, held, mins) => `Restored your previous work (${n} rows, ~${mins} min ago). ${held} reading(s) made by the previous version need checking: they stay out of the .lnc until you run "Parse & Translate" again or confirm each row. The previous output box was not restored (the original data is kept).`,
     warn_review_skipped: (n) => `${n} row(s) that need checking were left out of the .lnc. Translate them again or confirm each row.`,
@@ -3081,10 +3140,26 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `没有可以保存的项目（跳过 ${sk} 项）。`,
     msg_savealldict_fail: "保存到词典失败，未保存任何内容。",
     msg_savealldict_press: (n) => `第${n}次`,
+    msg_dict_same_note: (n) => `${n} 项的译文与原文写法相同，未保存到词典。`,
+    btn_dedupe_clubs: "删除重复俱乐部",
+    msg_dedupe_confirm: (n) => `将从表中删除 ${n} 行重复行（俱乐部名和 ID 都相同），保留第一行。确定吗？`,
+    msg_dedupe_done: (n) => `已删除 ${n} 行重复行。`,
+    msg_dedupe_none: "没有可删除的重复行。",
+    msg_dedupe_kept_diff: (n) => `${n} 行的译名、手动修改或确认状态不同，已保留。`,
+    msg_dedupe_cancelled: "已取消。表格未作更改。",
+    msg_dedupe_busy: "翻译进行中，无法删除重复行。请在完成后再按一次。",
+    msg_dedupe_regen: (b) => `输出框仍是整理前的内容。要重新生成 .lnc，请按“${b}”。`,
+    op_busy: "处理中…", op_busy_run: "正在解析并翻译…", op_busy_extract: (n) => `正在读取 ${n} 张图片…`, op_busy_read: "正在读取文件…", op_finished: "已结束。", op_paste_image: "粘贴图片（Ctrl+V）",
+    msg_clear_done: "已清除输入、结果和输出。", msg_clear_none: "没有需要清除的内容。",
+    msg_imgclear_done: (n) => `已移除 ${n} 张图片。`, msg_img_none: "没有图片文件，未添加任何内容。",
+    msg_gen_done: (n) => `已生成 ${n} 行 .lnc 代码。`, msg_gen_none: "没有可输出的行（译文为空或已全部排除）。",
+    msg_file_read_fail: "无法读取文件。", msg_op_cancelled_nochange: "已取消。词典未作任何更改。",
+    msg_savedict_none: "没有可保存的行。只保存你手动修改过的行。", msg_savedict_none_skip: (sk) => `没有可保存的行（已排除 ${sk} 项无原文的行）。`,
+    warn_transfail_rows: (n) => `有 ${n} 行 AI 翻译失败，请在表格中确认。`,
     msg_confirm_resetdict: "要删除整个用户词典吗？",
     msg_resetdict: "用户词典已重置。",
     msg_dict_empty: "用户词典为空。请先保存一些词。",
-    msg_dict_dl: (n) => `已下载用户词典（${n} 项）。`,
+    msg_dict_dl: (n) => `已开始下载用户词典（${n} 项）。`,
     msg_json_fail: "读取 JSON 失败。请检查文件格式。",
     msg_badformat: "词典格式无效（必须是对象格式）。",
     msg_no_entries: "未找到有效的词典条目。",
@@ -3100,7 +3175,7 @@ const I18N = {
     msg_parse_first: "请先解析数据。",
     msg_copy_ok: "已复制！",
     msg_copy_fail: "复制到剪贴板失败。请手动复制。",
-    msg_lnc_saved: "已保存 club_names.lnc。",
+    msg_lnc_saved: "已开始下载 club_names.lnc。是否已保存，请在浏览器的下载列表中确认。",
     output_info_count: (l,c) => `此栏可直接编辑。— ${l} 行 / ${c} 字`,
     // 界面布局、配色主题、API 设置与审核栏的读屏名称
     ui_nav_label: "视图", ui_nav_convert: "转换", ui_nav_dict: "词典", ui_nav_settings: "设置", ui_nav_setup: "连接", ui_nav_input: "输入", ui_nav_review: "审核", ui_nav_output: "输出",
@@ -3207,10 +3282,26 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `저장할 수 있는 항목이 없습니다 (${sk}개 제외).`,
     msg_savealldict_fail: "사전에 저장하지 못했습니다. 아무것도 저장되지 않았습니다.",
     msg_savealldict_press: (n) => `${n}회째`,
+    msg_dict_same_note: (n) => `원문과 번역의 표기가 같은 ${n}건은 사전에 저장하지 않았습니다.`,
+    btn_dedupe_clubs: "중복 클럽 삭제",
+    msg_dedupe_confirm: (n) => `클럽 이름과 ID가 같은 중복 행 ${n}개를 표에서 삭제합니다(첫 행은 남깁니다). 계속할까요?`,
+    msg_dedupe_done: (n) => `중복 행 ${n}개를 삭제했습니다.`,
+    msg_dedupe_none: "삭제할 중복이 없습니다.",
+    msg_dedupe_kept_diff: (n) => `번역·수동 수정·확인 상태가 달라 ${n}개 행은 남겼습니다.`,
+    msg_dedupe_cancelled: "취소했습니다. 표는 변경하지 않았습니다.",
+    msg_dedupe_busy: "번역 실행 중에는 중복을 삭제할 수 없습니다. 끝난 뒤 다시 눌러 주세요.",
+    msg_dedupe_regen: (b) => `출력란은 정리 전 내용 그대로입니다. .lnc를 다시 만들려면 「${b}」을(를) 누르세요.`,
+    op_busy: "처리 중…", op_busy_run: "분석 및 번역 중…", op_busy_extract: (n) => `이미지 ${n}장을 읽는 중…`, op_busy_read: "파일을 읽는 중…", op_finished: "끝났습니다.", op_paste_image: "이미지 붙여넣기(Ctrl+V)",
+    msg_clear_done: "입력, 결과, 출력을 지웠습니다.", msg_clear_none: "지울 내용이 없습니다.",
+    msg_imgclear_done: (n) => `이미지 ${n}장을 제거했습니다.`, msg_img_none: "이미지 파일이 없어 아무것도 추가하지 않았습니다.",
+    msg_gen_done: (n) => `.lnc 코드 ${n}줄을 생성했습니다.`, msg_gen_none: "출력할 줄이 없습니다(번역이 비어 있거나 모두 제외됨).",
+    msg_file_read_fail: "파일을 읽을 수 없습니다.", msg_op_cancelled_nochange: "취소했습니다. 사전은 변경되지 않았습니다.",
+    msg_savedict_none: "저장할 줄이 없습니다. 직접 수정한 줄만 저장됩니다.", msg_savedict_none_skip: (sk) => `저장할 줄이 없습니다(원어가 없는 ${sk}건 제외).`,
+    warn_transfail_rows: (n) => `AI 번역에 실패한 줄이 ${n}개 있습니다. 표에서 확인하세요.`,
     msg_confirm_resetdict: "사용자 사전을 모두 삭제할까요?",
     msg_resetdict: "사용자 사전을 초기화했습니다.",
     msg_dict_empty: "사용자 사전이 비어 있습니다. 먼저 단어를 저장하세요.",
-    msg_dict_dl: (n) => `사용자 사전 (${n}건)을 다운로드했습니다.`,
+    msg_dict_dl: (n) => `사용자 사전(${n}건) 다운로드를 시작했습니다.`,
     msg_json_fail: "JSON 읽기에 실패했습니다. 파일 형식을 확인하세요.",
     msg_badformat: "사전 형식이 올바르지 않습니다 (객체 형식이어야 합니다).",
     msg_no_entries: "유효한 사전 항목을 찾을 수 없습니다.",
@@ -3226,7 +3317,7 @@ const I18N = {
     msg_parse_first: "먼저 데이터를 분석하세요.",
     msg_copy_ok: "복사 완료!",
     msg_copy_fail: "클립보드 복사에 실패했습니다. 수동으로 복사하세요.",
-    msg_lnc_saved: "club_names.lnc를 저장했습니다.",
+    msg_lnc_saved: "club_names.lnc 다운로드를 시작했습니다. 저장 여부는 브라우저의 다운로드 목록에서 확인하세요.",
     output_info_count: (l,c) => `이 칸은 직접 편집할 수 있습니다. — ${l}줄 / ${c}자`,
     // UI 레이아웃, 색상 테마, API 설정, 검토 입력란의 읽기 이름
     ui_nav_label: "화면", ui_nav_convert: "변환", ui_nav_dict: "사전", ui_nav_settings: "설정", ui_nav_setup: "연결", ui_nav_input: "입력", ui_nav_review: "검토", ui_nav_output: "출력",
@@ -3333,10 +3424,26 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `Nichts zu speichern (${sk} übersprungen).`,
     msg_savealldict_fail: "Speichern fehlgeschlagen, nichts gespeichert.",
     msg_savealldict_press: (n) => `Nr. ${n}`,
+    msg_dict_same_note: (n) => `${n} nicht gespeichert: Übersetzung ist wie das Original geschrieben.`,
+    btn_dedupe_clubs: "Doppelte Vereine entfernen",
+    msg_dedupe_confirm: (n) => `${n} doppelte Zeile(n) (gleicher Vereinsname und gleiche ID) aus der Tabelle entfernen? Die erste Zeile bleibt.`,
+    msg_dedupe_done: (n) => `${n} doppelte Zeile(n) entfernt.`,
+    msg_dedupe_none: "Keine Duplikate zu entfernen.",
+    msg_dedupe_kept_diff: (n) => `${n} Zeile(n) behalten: Übersetzung, Handänderung oder Prüfstatus unterscheiden sich.`,
+    msg_dedupe_cancelled: "Abgebrochen. Die Tabelle wurde nicht geändert.",
+    msg_dedupe_busy: "Während einer Übersetzung können keine Duplikate entfernt werden. Danach bitte erneut drücken.",
+    msg_dedupe_regen: (b) => `Das Ausgabefeld zeigt noch den Code von vor der Bereinigung. Zum Neuerstellen „${b}“ drücken.`,
+    op_busy: "Wird ausgeführt …", op_busy_run: "Analyse und Übersetzung laufen …", op_busy_extract: (n) => `${n} Bild(er) werden gelesen …`, op_busy_read: "Datei wird gelesen …", op_finished: "Beendet.", op_paste_image: "Bild einfügen (Strg+V)",
+    msg_clear_done: "Eingabe, Ergebnisse und Ausgabe gelöscht.", msg_clear_none: "Nichts zu löschen.",
+    msg_imgclear_done: (n) => `${n} Bild(er) entfernt.`, msg_img_none: "Keine Bilddateien – nichts hinzugefügt.",
+    msg_gen_done: (n) => `${n} Zeilen .lnc-Code erzeugt.`, msg_gen_none: "Keine Zeilen zum Ausgeben (Übersetzungen leer oder alle ausgeschlossen).",
+    msg_file_read_fail: "Die Datei konnte nicht gelesen werden.", msg_op_cancelled_nochange: "Abgebrochen. Das Wörterbuch wurde nicht geändert.",
+    msg_savedict_none: "Nichts zu speichern. Nur von Ihnen bearbeitete Zeilen werden gespeichert.", msg_savedict_none_skip: (sk) => `Nichts zu speichern (${sk} ohne Ausgangsbegriff übersprungen).`,
+    warn_transfail_rows: (n) => `KI-Übersetzung für ${n} Zeile(n) fehlgeschlagen. Bitte in der Tabelle prüfen.`,
     msg_confirm_resetdict: "Gesamtes Benutzerwörterbuch löschen?",
     msg_resetdict: "Benutzerwörterbuch zurückgesetzt.",
     msg_dict_empty: "Benutzerwörterbuch ist leer. Zuerst Wörter speichern.",
-    msg_dict_dl: (n) => `Benutzerwörterbuch (${n} Einträge) heruntergeladen.`,
+    msg_dict_dl: (n) => `Download des Benutzerwörterbuchs (${n} Einträge) gestartet.`,
     msg_json_fail: "JSON konnte nicht gelesen werden. Dateiformat prüfen.",
     msg_badformat: "Ungültiges Wörterbuchformat (muss ein Objekt sein).",
     msg_no_entries: "Keine gültigen Wörterbucheinträge gefunden.",
@@ -3352,7 +3459,7 @@ const I18N = {
     msg_parse_first: "Zuerst Daten analysieren.",
     msg_copy_ok: "Kopiert!",
     msg_copy_fail: "Kopieren in Zwischenablage fehlgeschlagen. Bitte manuell kopieren.",
-    msg_lnc_saved: "club_names.lnc gespeichert.",
+    msg_lnc_saved: "Download von club_names.lnc gestartet. Ob sie gespeichert wurde, zeigt die Download-Liste des Browsers.",
     output_info_count: (l,c) => `Dieses Feld ist bearbeitbar. — ${l} Zeilen / ${c} Zeichen`,
     // UI-Layouts, Farbschema, API-Einstellungen und Namen der Prüffelder
     ui_nav_label: "Ansichten", ui_nav_convert: "Umwandeln", ui_nav_dict: "Wörterbuch", ui_nav_settings: "Einstellungen", ui_nav_setup: "Verbindung", ui_nav_input: "Eingabe", ui_nav_review: "Prüfen", ui_nav_output: "Ausgabe",
@@ -3459,10 +3566,26 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `Aucune entrée à enregistrer (${sk} ${sk > 1 ? 'ignorées' : 'ignorée'}).`,
     msg_savealldict_fail: "Échec de l'enregistrement. Rien n'a été enregistré.",
     msg_savealldict_press: (n) => `n° ${n}`,
+    msg_dict_same_note: (n) => `${n} non enregistré(s) : la traduction s’écrit comme l’original.`,
+    btn_dedupe_clubs: "Supprimer les clubs en double",
+    msg_dedupe_confirm: (n) => `Supprimer ${n} ligne(s) en double (même nom de club et même ID) du tableau ? La première ligne est conservée.`,
+    msg_dedupe_done: (n) => `${n} ligne(s) en double supprimée(s).`,
+    msg_dedupe_none: "Aucun doublon à supprimer.",
+    msg_dedupe_kept_diff: (n) => `${n} ligne(s) conservée(s) : traduction, modification manuelle ou état de vérification différents.`,
+    msg_dedupe_cancelled: "Annulé. Le tableau n’a pas été modifié.",
+    msg_dedupe_busy: "Impossible de supprimer les doublons pendant une traduction. Réessayez une fois terminée.",
+    msg_dedupe_regen: (b) => `La zone de sortie affiche encore le code d’avant le nettoyage. Appuyez sur « ${b} » pour le refaire.`,
+    op_busy: "En cours…", op_busy_run: "Analyse et traduction en cours…", op_busy_extract: (n) => `Lecture de ${n} image(s)…`, op_busy_read: "Lecture du fichier…", op_finished: "Terminé.", op_paste_image: "Coller une image (Ctrl+V)",
+    msg_clear_done: "Saisie, résultats et sortie effacés.", msg_clear_none: "Rien à effacer.",
+    msg_imgclear_done: (n) => `${n} image(s) retirée(s).`, msg_img_none: "Aucun fichier image : rien n'a été ajouté.",
+    msg_gen_done: (n) => `${n} lignes de code .lnc générées.`, msg_gen_none: "Aucune ligne à générer (traductions vides ou toutes exclues).",
+    msg_file_read_fail: "Impossible de lire le fichier.", msg_op_cancelled_nochange: "Annulé. Le dictionnaire n'a pas été modifié.",
+    msg_savedict_none: "Rien à enregistrer. Seules les lignes que vous avez modifiées sont enregistrées.", msg_savedict_none_skip: (sk) => `Rien à enregistrer (${sk} sans terme source ignorées).`,
+    warn_transfail_rows: (n) => `La traduction IA a échoué pour ${n} ligne(s). Vérifiez-les dans le tableau.`,
     msg_confirm_resetdict: "Supprimer tout le dictionnaire utilisateur ?",
     msg_resetdict: "Dictionnaire utilisateur réinitialisé.",
     msg_dict_empty: "Le dictionnaire utilisateur est vide. Enregistrez d'abord des mots.",
-    msg_dict_dl: (n) => `Dictionnaire utilisateur (${n} entrées) téléchargé.`,
+    msg_dict_dl: (n) => `Téléchargement du dictionnaire utilisateur (${n} entrées) lancé.`,
     msg_json_fail: "Échec de lecture du JSON. Vérifiez le format du fichier.",
     msg_badformat: "Format de dictionnaire invalide (doit être un objet).",
     msg_no_entries: "Aucune entrée de dictionnaire valide trouvée.",
@@ -3478,7 +3601,7 @@ const I18N = {
     msg_parse_first: "Analysez d'abord les données.",
     msg_copy_ok: "Copié !",
     msg_copy_fail: "Échec de la copie. Veuillez copier manuellement.",
-    msg_lnc_saved: "club_names.lnc enregistré.",
+    msg_lnc_saved: "Téléchargement de club_names.lnc lancé. Vérifiez dans les téléchargements du navigateur qu'il a été enregistré.",
     output_info_count: (l,c) => `Ce champ est modifiable. — ${l} lignes / ${c} caractères`,
     // Dispositions, thème de couleurs, réglages API et noms des champs de vérification
     ui_nav_label: "Vues", ui_nav_convert: "Convertir", ui_nav_dict: "Dictionnaire", ui_nav_settings: "Réglages", ui_nav_setup: "Connexion", ui_nav_input: "Saisie", ui_nav_review: "Vérifier", ui_nav_output: "Sortie",
@@ -3585,10 +3708,26 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `Nihil servari potest (omissa: ${sk}).`,
     msg_savealldict_fail: "Servari non potuit. Nihil servatum est.",
     msg_savealldict_press: (n) => `n. ${n}`,
+    msg_dict_same_note: (n) => `${n} non servata: interpretatio eodem modo ac originale scribitur.`,
+    btn_dedupe_clubs: "Duplices turmas delere",
+    msg_dedupe_confirm: (n) => `${n} versus duplices (idem nomen turmae et idem ID) e tabula delere? Primus versus servatur.`,
+    msg_dedupe_done: (n) => `${n} versus duplices deleti sunt.`,
+    msg_dedupe_none: "Nulli duplices delendi.",
+    msg_dedupe_kept_diff: (n) => `${n} versus servati: interpretatio, mutatio manu facta aut status recognitionis differt.`,
+    msg_dedupe_cancelled: "Revocatum. Tabula non mutata est.",
+    msg_dedupe_busy: "Dum interpretatio currit, duplices deleri non possunt. Postea iterum preme.",
+    msg_dedupe_regen: (b) => `Area exitus adhuc codicem ante purgationem ostendit. Ut .lnc denuo facias, preme „${b}“.`,
+    op_busy: "Agitur…", op_busy_run: "Analysis et translatio aguntur…", op_busy_extract: (n) => `${n} imagines leguntur…`, op_busy_read: "Fasciculus legitur…", op_finished: "Finitum.", op_paste_image: "Imaginem agglutinare (Ctrl+V)",
+    msg_clear_done: "Inscripta, eventus et exitus deleta sunt.", msg_clear_none: "Nihil delendum est.",
+    msg_imgclear_done: (n) => `${n} imagines remotae.`, msg_img_none: "Nulli fasciculi imaginum: nihil additum.",
+    msg_gen_done: (n) => `${n} versus codicis .lnc facti.`, msg_gen_none: "Nulli versus edendi (translationes vacuae vel omnes exclusae).",
+    msg_file_read_fail: "Fasciculus legi non potuit.", msg_op_cancelled_nochange: "Abrogatum. Glossarium non mutatum est.",
+    msg_savedict_none: "Nihil servandum. Soli versus a te correcti servantur.", msg_savedict_none_skip: (sk) => `Nihil servandum (${sk} sine voce originali omissi).`,
+    warn_transfail_rows: (n) => `Translatio AI in ${n} versibus defecit. In tabula inspice.`,
     msg_confirm_resetdict: "Totum glossarium usoris delere?",
     msg_resetdict: "Glossarium usoris renovatum.",
     msg_dict_empty: "Glossarium usoris vacuum est. Prius verba serva.",
-    msg_dict_dl: (n) => `Glossarium usoris (${n} inscriptiones) demissum.`,
+    msg_dict_dl: (n) => `Glossarium usoris (${n} inscriptiones) demitti coeptum est.`,
     msg_json_fail: "JSON legi non potuit. Formam fasciculi inspice.",
     msg_badformat: "Forma glossarii invalida (objectum esse debet).",
     msg_no_entries: "Nullae inscriptiones glossarii validae inventae.",
@@ -3604,7 +3743,7 @@ const I18N = {
     msg_parse_first: "Prius data resolve.",
     msg_copy_ok: "Copiatum!",
     msg_copy_fail: "Copia in tabulam defecit. Quaeso manu copia.",
-    msg_lnc_saved: "club_names.lnc servatum.",
+    msg_lnc_saved: "club_names.lnc demitti coeptum est. In indice demissionum navigatri confirma servatum esse.",
     output_info_count: (l,c) => `Hic campus emendari potest. — ${l} lineae / ${c} litterae`,
     // Dispositiones, thema colorum, optiones API et nomina camporum recognitionis
     ui_nav_label: "Visus", ui_nav_convert: "Convertere", ui_nav_dict: "Glossarium", ui_nav_settings: "Optiones", ui_nav_setup: "Conexio", ui_nav_input: "Ingressus", ui_nav_review: "Recognitio", ui_nav_output: "Exitus",
@@ -3711,10 +3850,26 @@ const I18N = {
     msg_savealldict_none_skip: (sk) => `אין רשומות שניתן לשמור (דולגו: ${sk}).`,
     msg_savealldict_fail: "השמירה במילון נכשלה. שום דבר לא נשמר.",
     msg_savealldict_press: (n) => `#${n}`,
+    msg_dict_same_note: (n) => `${n} לא נשמרו במילון: התרגום כתוב כמו המקור.`,
+    btn_dedupe_clubs: "מחיקת מועדונים כפולים",
+    msg_dedupe_confirm: (n) => `למחוק מהטבלה ${n} שורות כפולות (אותו שם מועדון ואותו מזהה)? השורה הראשונה תישאר.`,
+    msg_dedupe_done: (n) => `נמחקו ${n} שורות כפולות.`,
+    msg_dedupe_none: "אין כפילויות למחיקה.",
+    msg_dedupe_kept_diff: (n) => `${n} שורות נשארו כי התרגום, העריכה הידנית או מצב הבדיקה שונים.`,
+    msg_dedupe_cancelled: "בוטל. הטבלה לא שונתה.",
+    msg_dedupe_busy: "אי אפשר למחוק כפילויות בזמן תרגום. לחצו שוב אחרי שיסתיים.",
+    msg_dedupe_regen: (b) => `תיבת הפלט עדיין מציגה את הקוד מלפני הניקוי. כדי ליצור אותו מחדש לחצו על „${b}”.`,
+    op_busy: "מתבצע…", op_busy_run: "מנתח ומתרגם…", op_busy_extract: (n) => `קורא ${n} תמונות…`, op_busy_read: "קורא את הקובץ…", op_finished: "הסתיים.", op_paste_image: "הדבקת תמונה (Ctrl+V)",
+    msg_clear_done: "הקלט, התוצאות והפלט נוקו.", msg_clear_none: "אין מה לנקות.",
+    msg_imgclear_done: (n) => `${n} תמונות הוסרו.`, msg_img_none: "לא נמצאו קובצי תמונה, ולכן לא נוסף דבר.",
+    msg_gen_done: (n) => `נוצרו ${n} שורות קוד ‎.lnc.`, msg_gen_none: "אין שורות לפלט (התרגומים ריקים או שכולם הוחרגו).",
+    msg_file_read_fail: "לא ניתן לקרוא את הקובץ.", msg_op_cancelled_nochange: "בוטל. המילון לא שונה.",
+    msg_savedict_none: "אין מה לשמור. נשמרות רק שורות שערכת.", msg_savedict_none_skip: (sk) => `אין מה לשמור (${sk} ללא מונח מקור דולגו).`,
+    warn_transfail_rows: (n) => `תרגום ה-AI נכשל ב-${n} שורות. בדקו אותן בטבלה.`,
     msg_confirm_resetdict: "למחוק את כל מילון המשתמש?",
     msg_resetdict: "מילון המשתמש אופס.",
     msg_dict_empty: "מילון המשתמש ריק. שמרו תחילה מילים.",
-    msg_dict_dl: (n) => `מילון המשתמש (${n} ערכים) הורד.`,
+    msg_dict_dl: (n) => `הורדת מילון המשתמש (${n} ערכים) החלה.`,
     msg_json_fail: "קריאת ה-JSON נכשלה. בדקו את פורמט הקובץ.",
     msg_badformat: "פורמט מילון לא תקין (חייב להיות אובייקט).",
     msg_no_entries: "לא נמצאו ערכי מילון תקינים.",
@@ -3730,7 +3885,7 @@ const I18N = {
     msg_parse_first: "נתחו תחילה את הנתונים.",
     msg_copy_ok: "הועתק!",
     msg_copy_fail: "ההעתקה ללוח נכשלה. אנא העתיקו ידנית.",
-    msg_lnc_saved: "‏club_names.lnc נשמר.",
+    msg_lnc_saved: "‏הורדת club_names.lnc החלה. בדקו ברשימת ההורדות של הדפדפן שהקובץ נשמר.",
     output_info_count: (l,c) => `השדה ניתן לעריכה. — ${l} שורות / ${c} תווים`,
     msg_restored_review: (n, held, mins) => `העבודה הקודמת שוחזרה (${n} שורות, לפני כ-${mins} דקות). ${held} תרגומים שנוצרו בגרסה הקודמת דורשים בדיקה: הם לא ייכללו ב-‎.lnc עד שתריצו שוב "נתח ותרגם" או תאשרו כל שורה. תיבת הפלט הקודמת לא שוחזרה (הנתונים המקוריים נשמרו).`,
     warn_review_skipped: (n) => `${n} שורות שדורשות בדיקה לא נכללו ב-‎.lnc. תרגמו אותן שוב או אשרו כל שורה.`,
@@ -3813,14 +3968,16 @@ function logError(context, err) {
   return entry;
 }
 
-// 例外を捕捉してログに残し、ユーザーに通知する非同期ラッパー
-async function guard(context, fn) {
+// 例外を捕捉してログに残し、ユーザーに通知する非同期ラッパー。onError を渡すと、
+// 通知はページ上部ではなくその操作の結果欄へ出す（ログには必ず残す）。
+async function guard(context, fn, onError) {
   try {
     return await fn();
   } catch (err) {
     logError(context, err);
     try { setStatus('error', t('msg_uncaught')); } catch {}
-    try { showAlert('error', t('msg_uncaught_full', (err && err.message) || String(err))); } catch {}
+    const text = () => t('msg_uncaught_full', (err && err.message) || String(err));
+    try { if (onError) onError(text); else showAlert('error', text()); } catch {}
   }
 }
 
@@ -3834,9 +3991,11 @@ function updateErrLogBtn() {
   btn.classList.toggle('has-errors', n > 0);
 }
 
-function downloadErrorLog() {
+function downloadErrorLog(btn) {
+  const slot = opSlotNear(btn, 'op-result-out');
+  const label = () => t('btn_errlog', ERROR_LOG.length);
   if (ERROR_LOG.length === 0) {
-    showAlert('warn', t('errlog_empty'));
+    showOpResult(slot, 'warn', () => t('errlog_empty'), { label });
     return;
   }
   const header = [
@@ -3853,7 +4012,8 @@ function downloadErrorLog() {
   ).join('\r\n\r\n');
   const text = header + '\r\n\r\n' + body + '\r\n';
   downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'fm-lnc-gen-error.log');
-  showAlert('success', t('errlog_saved', ERROR_LOG.length));
+  const n = ERROR_LOG.length;
+  showOpResult(slot, 'success', () => t('errlog_saved', n), { label });
 }
 
 // 未捕捉のエラー・Promise拒否をログへ
@@ -4004,6 +4164,11 @@ function sessionWritable() {
   if (legacySessionUnbacked === null) return true;
   if (!preserveLegacySession(legacySessionUnbacked, true)) return false;
   legacySessionUnbacked = null;
+  // 復元のときに上部へ出した「自動保存を止めています」は、もう当てはまらないので外す
+  // （以前はほかの操作の知らせが上部を書き換えて消えていたが、今は操作の結果をボタンのそばへ出す）。
+  const span = document.querySelector('#alert-area .alert span');
+  const notice = '  ｜  ' + t('warn_session_unsaved');
+  if (span && span.textContent.endsWith(notice)) span.textContent = span.textContent.slice(0, -notice.length);
   return true;
 }
 
@@ -4129,6 +4294,8 @@ function setLang(lang) {
   if (typeof renderModelStatus === 'function') renderModelStatus();
   if (typeof ERROR_LOG !== 'undefined') updateErrLogBtn();
   if (typeof tableData !== 'undefined' && tableData.length) renderTable();
+  // 操作の結果欄に出ている結果を、新しい言語で書き直す
+  if (typeof refreshOpResults === 'function') refreshOpResults();
   // UI レイアウト側（件数表示など、関数で作る文言）へ知らせる
   document.dispatchEvent(new CustomEvent('fm:langchange', { detail: { lang } }));
 }
@@ -4276,11 +4443,36 @@ function renderModelStatus() {
   else if (state === 'success') el.textContent = t('model_status_success', count);
   else if (state === 'error') el.textContent = t('model_status_error');
   else el.textContent = t('model_status_no_key');
+  // 「モデルを再取得」で押した取得には、ほかの操作の結果欄と同じく時刻と「n 回目」を添える
+  // （同じ結果が続いても、押すたびに文字が変わる）。キー入力で自動に走った取得には付けない。
+  const manual = modelStatusState.manual;
+  if (manual) {
+    const at = manual.at;
+    const time = document.createElement('time');
+    time.setAttribute('dir', 'ltr');
+    time.setAttribute('datetime', at.toISOString());
+    time.textContent = [at.getHours(), at.getMinutes(), at.getSeconds()].map(v => String(v).padStart(2, '0')).join(':');
+    el.append(' ', time);
+    if (manual.press > 1) {
+      const nth = document.createElement('span');
+      nth.className = 'save-result-nth';
+      nth.textContent = t('msg_savealldict_press', manual.press);
+      el.append(' ', nth);
+    }
+  }
 }
 
+// 手で押した再取得の回数と、その取得の番号（modelRefreshSeq）
+var modelPress = 0;
+var modelManualSeq = -1;
+var modelAnchor = null;   // 手で押した再取得の目印（押したボタン・パレットから実行したときはそのときのフォーカス）
+var modelOp = 0;          // 手で押した再取得の操作の札（写しをほかの操作と区別する）
 function setModelStatus(state, count = 0) {
-  modelStatusState = { state, count };
+  const manual = modelManualSeq === modelRefreshSeq ? { press: modelPress, at: new Date(), anchor: modelAnchor, op: modelOp } : null;
+  modelStatusState = { state, count, manual };
   renderModelStatus();
+  // 状態文が画面に見えないとき（下端・パレットから実行）は、ほかの結果と同じく画面の中へ写しを出す
+  if (manual) opQueueReveal(document.getElementById('model-status'));
 }
 
 // 取得中は aria-disabled で「使えない」と示すだけにする。disabled にすると押した
@@ -4293,6 +4485,11 @@ function setModelRefreshLoading(loading) {
 function onModelRefreshClick() {
   const btn = document.getElementById('model-refresh-btn');
   if (btn && btn.getAttribute('aria-disabled') === 'true') return;   // 取得中の再押下は無視
+  modelPress++;
+  modelAnchor = opAnchorNow();
+  modelOp = ++opSeq;
+  opBegin(modelOp);
+  modelManualSeq = modelRefreshSeq + 1;      // refreshAvailableModels が最初に番号を 1 つ進める
   refreshAvailableModels();
 }
 
@@ -4524,9 +4721,100 @@ function closeDictManagerRegion(host) {
   if (btn) { try { btn.focus(); } catch (e) { /* noop */ } }
 }
 
+// 辞書マネージャーの操作の結果も、押したボタンのそばに出す。マネージャー（dictionary-manager-ui.js）は
+// 結果を toast(kind, msg) で知らせるだけなので、ここで「どのボタン・ファイル欄から始まった操作か」を覚え、
+// その行（.dm-op）の直後か、枠（fieldset）の末尾か、表などの直後に結果欄を作って書く。
+// 操作の実行中はマネージャーが自分の入力部品を disabled にする（guard）。押した直後に検索ボタン（.dm-go）が
+// disabled なら、その押下で操作が始まったと分かるので「実行中」を出す。戻ったら、知らせの無かった操作
+// （結果を表・一覧・健康欄に描くもの、確認画面で取り消したもの）の「実行中」だけを消す。
+// 1 つの操作の知らせが複数あれば、1 つの欄に並べ、いちばん重い種類（失敗 > 注意 > 成功）で色を付ける。
+var mgrFb = { trigger: null, op: null };
+var MGR_RANK = { info: 0, success: 1, warn: 2, error: 3 };
+
+function mgrBusy(host) {
+  var go = host && host.querySelector('.dm-root .dm-go');
+  return !!(go && go.disabled);
+}
+
+function mgrResultSlot(from) {
+  var root = from && from.closest && from.closest('.dm-root');
+  if (!root) return null;
+  var row = from.closest('.dm-op');
+  // 描き直される一覧の中の行（Package・Review など）には置かない（描き直しで消える）。枠の末尾に置く。
+  if (row && !(row.parentElement && row.parentElement.tagName === 'FIELDSET')) row = null;
+  var box = row || from.closest('fieldset');
+  if (!box) { for (var n = from; n && n.parentElement; n = n.parentElement) if (n.parentElement === root) { box = n; break; } }
+  if (!box) return null;
+  var inside = box.tagName === 'FIELDSET';
+  var near = inside ? box.lastElementChild : box.nextElementSibling;
+  if (near && near.classList.contains('dm-result')) return near.firstElementChild;
+  var wrap = document.createElement('div');
+  wrap.className = 'save-result op-result op-result-after dm-result';
+  var slot = document.createElement('div');
+  slot.className = 'save-result-slot';
+  slot.setAttribute('role', 'status');
+  slot.setAttribute('aria-live', 'polite');
+  slot.setAttribute('aria-atomic', 'true');
+  wrap.appendChild(slot);
+  if (inside) box.appendChild(wrap); else box.after(wrap);
+  return slot;
+}
+
+function mgrLabel(from) {
+  return ((from && (from.getAttribute('aria-label') || from.textContent)) || '').trim();
+}
+
+function mgrToast(kind, msg) {
+  var k = kind === 'error' ? 'error' : kind === 'warn' ? 'warn' : kind === 'info' ? 'info' : 'success';
+  var op = mgrFb.op;
+  if (op && op.slot.isConnected) {
+    op.msgs.push(String(msg));
+    if (!op.kind || MGR_RANK[k] > MGR_RANK[op.kind]) op.kind = k;
+    showOpResult(op.slot, op.kind, op.msgs[0], { token: op.token, notes: op.msgs.slice(1) });
+    return;
+  }
+  var slot = mgrFb.trigger && mgrFb.trigger.isConnected ? mgrResultSlot(mgrFb.trigger) : null;
+  if (slot) showOpResult(slot, k, String(msg), { label: mgrLabel(mgrFb.trigger) });
+  else showAlert(k === 'info' ? 'success' : k, String(msg));
+}
+
+function installMgrFeedback(host) {
+  if (host.__opFeedback) return;
+  host.__opFeedback = true;
+  host.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button');
+    if (b) mgrFb.trigger = b;
+  }, true);
+  var started = function (e) {
+    var from = e.target.closest && (e.target.closest('button') || (e.target.matches('input[type="file"]') ? e.target : null));
+    if (!from || (mgrFb.op && mgrFb.op.slot.isConnected) || !mgrBusy(host)) return;
+    var slot = mgrResultSlot(from);
+    if (!slot) return;
+    mgrFb.op = { slot: slot, from: from, msgs: [], kind: null, token: showOpResult(slot, 'busy', function () { return t('op_busy'); }, { label: mgrLabel(from) }) };
+  };
+  host.addEventListener('click', started);
+  host.addEventListener('change', started);
+  if (typeof MutationObserver !== 'function') return;
+  new MutationObserver(function () {
+    var op = mgrFb.op;
+    if (!op || mgrBusy(host)) return;
+    mgrFb.op = null;
+    var st = opState.get(op.slot);
+    if (!op.msgs.length && st && st.token === op.token) clearOpResult(op.slot);
+    // 実行中は押したボタンも disabled になるので、Chrome はフォーカスを <body> へ落とす。落ちたままのときだけ
+    // 押したボタンへ戻す（利用者が別の場所へ移していたら動かさない。画面は動かさない）。
+    var ae = document.activeElement;
+    var from = op.from;
+    if ((!ae || ae === document.body) && from && from.isConnected && !from.disabled && from.tagName === 'BUTTON') {
+      try { from.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+    }
+  }).observe(host, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
+}
+
 function openDictManager() {
   var host = document.getElementById('fm-dict-manager');
   if (!host) return;
+  installMgrFeedback(host);
   // 生きている handle があるときだけ再利用（closed handle は closed DB を握るので破棄する）。
   if (__dictManagerHandle && !__dictManagerHandle.closed) { host.hidden = false; setDictManagerExpanded(true); focusDictManager(host); __dictManagerHandle.refresh(); return; }
   if (__dictManagerHandle) { try { __dictManagerHandle.destroy(); } catch (e) { /* noop */ } __dictManagerHandle = null; }
@@ -4541,7 +4829,7 @@ function openDictManager() {
       lang: LANG,
       confirm: function (m) { return window.confirm(m); },
       prompt: function (m, d) { return window.prompt(m, d); },
-      toast: function (kind, msg) { try { showAlert(kind === 'error' ? 'error' : kind === 'warn' ? 'warn' : 'success', String(msg)); } catch (e) { /* noop */ } },
+      toast: function (kind, msg) { try { mgrToast(kind, msg); } catch (e) { /* noop */ } },
       onClose: function () { closeDictManagerRegion(host); __dictManagerHandle = null; },   // handle を必ず落とす
     });
   }).then(function (h) { __dictManagerHandle = h; focusDictManager(host); }).catch(function (e) {
@@ -4726,6 +5014,7 @@ let loadedImages = []; // { dataUrl, mimeType, base64 }
 function handleFileSelect(event) {
   const files = Array.from(event.target.files || []);
   files.forEach(addImageFile);
+  reportNoImages(files);
   event.target.value = '';
 }
 
@@ -4766,6 +5055,23 @@ function clearImages() {
   renderImagePreview();
 }
 
+// 「画像をクリア」ボタン。ボタンの行ごと消えるので、結果は行の外（画像欄の下）の欄に出す。
+// 抽出中だったら、その抽出は中断して結果を入れないことも添える（抽出自身の中断表示はこの結果より古い）。
+function onClearImagesClick() {
+  const n = loadedImages.length;
+  const stopped = !!extractRun;
+  clearImages();
+  showOpResult('op-result-shot', 'success', () => t('msg_imgclear_done', n),
+    { label: () => t('btn_clearimg'), notes: stopped ? [() => t('msg_extract_cancelled')] : [] });
+}
+
+// 選んだ・落としたファイルに画像が 1 つも無かったら、何も起きなかった理由を出す
+function reportNoImages(files) {
+  if (files.length && !files.some(f => f.type && f.type.startsWith('image/'))) {
+    showOpResult('op-result-shot', 'warn', () => t('msg_img_none'));
+  }
+}
+
 // 抽出中に画像が変わった（クリア・削除・追加）。その抽出の答えはもう表示中の画像の答えではないので、
 // 要求を中断し、結果を入力欄へ入れない。中断するのは抽出だけ（実行中の翻訳は止めない）。
 function stopExtractionForChangedImages() {
@@ -4785,7 +5091,9 @@ window.addEventListener('DOMContentLoaded', () => {
       e.preventDefault(); dz.classList.remove('dragover');
     }));
     dz.addEventListener('drop', e => {
-      Array.from(e.dataTransfer.files || []).forEach(addImageFile);
+      const files = Array.from(e.dataTransfer.files || []);
+      files.forEach(addImageFile);
+      reportNoImages(files);
     });
   }
   // Ctrl+V で画像貼り付け
@@ -4798,7 +5106,8 @@ window.addEventListener('DOMContentLoaded', () => {
         if (file) { addImageFile(file); pasted = true; }
       }
     });
-    if (pasted) showAlert('success', t('msg_img_pasted'));
+    // 画像欄が閉じている・画面の外のときは、結果欄の写しが今の画面に出る（showOpResult）。目印は今フォーカスのある所。
+    if (pasted) showOpResult('op-result-shot', 'success', () => t('msg_img_pasted'), { label: () => t('op_paste_image'), anchor: opAnchorFocus() });
   });
 });
 
@@ -4811,13 +5120,16 @@ window.addEventListener('DOMContentLoaded', () => {
 // 中断はブラウザ側の待機を解くだけで、プロバイダ側の処理停止や課金の取消は保証しない。
 async function extractFromImages() {
   if (extractRun) return;
-  if (!loadedImages.length) { showAlert('error', t('msg_no_img')); return; }
+  const label = () => t('btn_extract');
+  if (!loadedImages.length) { showOpResult('op-result-shot', 'warn', () => t('msg_no_img'), { label }); return; }
 
   const apiKey = getApiKey();
-  if (!apiKey) { showAlert('error', t('msg_need_key')); return; }
+  if (!apiKey) { showOpResult('op-result-shot', 'error', () => t('msg_need_key'), { label }); return; }
 
-  // 送るのは開始時点の画像（途中で変わったら、その抽出は中断する）
+  // 送るのは開始時点の画像（途中で変わったら、その抽出は中断する）。
+  // 結果は画像欄の下の欄へ。開始時に取った札で書くので、後から押した操作の結果を上書きしない。
   const run = { ctrl: typeof AbortController === 'function' ? new AbortController() : null, stopped: false, images: loadedImages.slice() };
+  run.token = showOpResult('op-result-shot', 'busy', () => t('op_busy_extract', run.images.length), { label });
   extractRun = run;
   extractAbort = run.ctrl;
   setExtracting(true);
@@ -4833,6 +5145,7 @@ async function extractFromImages() {
 }
 async function _extractFromImages(run, apiKey) {
   const stopped = () => run.stopped || !!(run.ctrl && run.ctrl.signal.aborted);
+  const report = (kind, msg) => showOpResult('op-result-shot', kind, msg, { token: run.token || -1 });
   clearAlert();
   setStatus('active', t('msg_img_analyzing', run.images.length));
 
@@ -4864,15 +5177,15 @@ async function _extractFromImages(run, apiKey) {
 
     const lineCount = text.split('\n').filter(l => l.trim()).length;
     setStatus('done', t('msg_extract_done', lineCount));
-    showAlert('success', t('msg_extract_ok', lineCount));
+    report('success', () => t('msg_extract_ok', lineCount));
   } catch (e) {
     if (e.message === 'CANCELLED' || stopped()) {
       setStatus('', t('status_idle'));
-      showAlert('warn', t('msg_extract_cancelled'));
+      report('cancel', () => t('msg_extract_cancelled'));
     } else {
       logError('extractFromImages', e);
       setStatus('error', t('msg_extracterr', e.message));
-      showAlert('error', t('msg_extracterr', e.message));
+      report('error', () => t('msg_extracterr', e.message));
     }
   }
 }
@@ -5116,25 +5429,39 @@ function setRunBusy(on) {
 }
 // 停止はこの実行の runAbort を abort する。応答待ちの要求も待機もその場で解けるので、ロックは
 // 古い実行が本当に終わってから外れ（新旧の実行は重ならない）、それでもすぐに再実行できる。
+// 実行の結果は操作行の欄へ。開始時に「実行中」と札を取り、終わりの知らせはその札で書く
+// （実行中に押したクリア・.lnc 読み込みの結果を、後から終わった実行が上書きしない）。
+// 不正行・重複 ID の警告は、実行中も終わった後も添えたままにする。進み具合はステータスバーのまま。
+let runOpToken = 0;
+let runNotes = [];
+function runReport(kind, msg) {
+  return showOpResult('op-result-run', kind, msg, { token: runOpToken || -1, notes: runNotes });
+}
 async function runParse() {
   if (parseRunning) return;
   parseRunning = true;
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   runAbort = ctrl;
+  runNotes = [];
+  runOpToken = showOpResult('op-result-run', 'busy', () => t('op_busy_run'), { label: () => t('btn_run') });
   setRunBusy(true);
   try {
-    return await guard('runParse', _runParse);
+    return await guard('runParse', _runParse, msg => runReport('error', msg));
   } finally {
     if (runAbort === ctrl) runAbort = null;
     parseRunning = false;
     setRunBusy(false);
+    // どの終わり方でも「実行中」を残さない（知らせ忘れの経路があっても止まって見えないように）
+    const box = document.getElementById('op-result-run');
+    const st = box && opState.get(box);
+    if (st && st.token === runOpToken && st.kind === 'busy') runReport('info', () => t('op_finished'));
   }
 }
 async function _runParse() {
   // この実行の要求に付ける中断口と上限（停止ボタン → runAbort）
   const req = { signal: runAbort ? runAbort.signal : null, timeoutMs: TRANSLATE_REQUEST_TIMEOUT_MS };
   const raw = document.getElementById('raw-input').value.trim();
-  if (!raw) { showAlert('error', t('msg_need_data')); return; }
+  if (!raw) { runReport('warn', () => t('msg_need_data')); return; }
 
   clearAlert();
   tableData = [];
@@ -5151,7 +5478,7 @@ async function _runParse() {
   });
 
   if (!parsed.length) {
-    showAlert('error', t('msg_no_valid'));
+    runReport('error', () => t('msg_no_valid'));
     return;
   }
 
@@ -5164,12 +5491,15 @@ async function _runParse() {
   const warnings = [];
   if (invalidLines.length) {
     const sample = invalidLines.slice(0, 3).map(v => `L${v.no}: ${v.text}`).join(' / ');
-    warnings.push(t('warn_invalid', invalidLines.length, sample));
+    warnings.push(() => t('warn_invalid', invalidLines.length, sample));
   }
   if (dupIds.length) {
-    warnings.push(t('warn_dupids', dupIds.length, dupIds.slice(0, 8).join(', ')));
+    warnings.push(() => t('warn_dupids', dupIds.length, dupIds.slice(0, 8).join(', ')));
   }
-  if (warnings.length) showAlert('warn', warnings.join('  ｜  '));
+  if (warnings.length) {
+    runNotes = warnings;
+    runReport('busy', () => t('op_busy_run'));
+  }
 
   setStatus('active', t('msg_processing', parsed.length));
 
@@ -5199,14 +5529,19 @@ async function _runParse() {
     });
     __newResolverVisible.applied += doneCount;
     __newResolverVisible.lastApplied = doneCount;
-    showAlert('warn', t('msg_resolve_cancelled', doneCount, parsed.length));
-    finishParse(doneCount, 0, 0, { done: doneCount, total: parsed.length });
+    const total = parsed.length;
+    runReport('cancel', () => t('msg_resolve_cancelled', doneCount, total));
+    finishParse(doneCount, 0, 0, { done: doneCount, total });
     cancelRequested = false;
     return;
   }
   const newVisible = newRun.resolved;
 
-  // AIに送るキュー。同じ名前は1回だけ翻訳して使い回す（重複排除）
+  // AIに送るキュー。同じ翻訳要求は1回だけ送り、結果を対応する各行へ配る（重複排除。束をまたいでも1回）。
+  // 同じ翻訳要求 = AI へ送る中身（接頭辞を除いた名前の文字列と国名ヒント）が完全に同じもの。対象（getTarget）は
+  // 実行ごとに1つで、このキューも実行ごとに作り直す（停止・再実行で前の答えを混ぜない）。大文字小文字だけ
+  // 違う名前はまとめない（略語は綴りのまま残す規則なので訳が変わりうる）。似た名前・部分一致も推測でまとめない。
+  // まとめるのは要求だけで、行（ID・順序・.lnc の各行・編集や確認の状態）は行ごとに残す。
   const aiQueue = []; // { phrase, indices: [] }
   const queueByPhrase = {};
 
@@ -5250,8 +5585,8 @@ async function _runParse() {
         isNew: true,
         source: 'ai'
       });
-      const key = p.originalName.toLowerCase() + '|' + (p.country || '');
-      if (queueByPhrase[key]) {
+      const key = JSON.stringify([p.originalName, p.country || '']);
+      if (Object.prototype.hasOwnProperty.call(queueByPhrase, key)) {
         queueByPhrase[key].indices.push(tableDataIndex);
       } else {
         const entry = { phrase: p.originalName, country: p.country || '', indices: [tableDataIndex] };
@@ -5267,7 +5602,8 @@ async function _runParse() {
     apiKey = getApiKey();
     if (!apiKey) {
       // キーが無くても辞書ヒット分は表示する（AI行は空欄のまま手入力可）
-      showAlert('warn', t('warn_nokey_partial', aiQueue.length));
+      const pending = aiQueue.length;
+      runReport('warn', () => t('warn_nokey_partial', pending));
       finishParse(statDict, statAi, statUser);
       return;
     }
@@ -5354,15 +5690,24 @@ async function _runParse() {
     }
     if (cancelRequested) {
       stoppedAt = { done: processed, total: aiQueue.length };
-      showAlert('warn', t('warn_cancelled', processed, aiQueue.length));
     }
     setTranslating(false);
   }
 
   renderTable();
   finishParse(statDict, statAi, statUser);
-  // 停止した実行は「完了」ではなく停止として status に出す
-  if (stoppedAt) setStatus('', t('warn_cancelled', stoppedAt.done, stoppedAt.total));
+  // 停止した実行は「完了」ではなく停止として status と結果欄に出す
+  if (stoppedAt) {
+    const { done, total } = stoppedAt;
+    setStatus('', t('warn_cancelled', done, total));
+    runReport('cancel', () => t('warn_cancelled', done, total));
+  } else {
+    // AI 翻訳に失敗した行が残っていたら、成功の色では出さずに件数を添える
+    const n = tableData.length;
+    const failed = tableData.filter(isTransFailRow).length;
+    if (failed > 0) runNotes = runNotes.concat(() => t('warn_transfail_rows', failed));
+    runReport(failed > 0 ? 'warn' : 'success', () => t('msg_done', n, statDict, statAi, statUser));
+  }
   cancelRequested = false;
 }
 
@@ -5740,7 +6085,6 @@ function renderTable() {
         <tbody>${rows}</tbody>
       </table>
     </div>
-    <div class="save-result"><div class="save-result-slot" id="dict-save-result" role="status" aria-live="polite" aria-atomic="true"></div></div>
     <div class="btn-row" style="margin-top:14px;">
       <button class="btn btn-secondary" onclick="saveUserDictFromTable()" style="font-size:12px;">
         ${t('btn_savedict')}
@@ -5748,16 +6092,20 @@ function renderTable() {
       <button class="btn btn-secondary" onclick="saveAllToDict()" style="font-size:12px;">
         ${t('btn_savealldict')}
       </button>
-      <button class="btn btn-secondary" onclick="downloadUserDict()" style="font-size:12px;">
+      <button class="btn btn-secondary" onclick="downloadUserDict(this)" style="font-size:12px;">
         ${t('btn_dictdl')}
       </button>
       <button class="btn btn-secondary" data-dict-import onclick="document.getElementById('dict-import').click()" style="font-size:12px;">
         ${t('btn_dictimport')}
       </button>
       <input type="file" id="dict-import" accept=".json,application/json" style="display:none;" onchange="importUserDict(event)">
-      <button class="btn btn-secondary" onclick="clearUserDict()" style="font-size:12px;color:var(--error);border-color:rgba(255,77,109,0.3);">
+      <button class="btn btn-secondary" onclick="clearUserDict(this)" style="font-size:12px;color:var(--error);border-color:rgba(255,77,109,0.3);">
         ${t('btn_resetdict')}
       </button>
+      <button class="btn btn-secondary" onclick="removeDuplicateClubs(this)" style="font-size:12px;">
+        ${t('btn_dedupe_clubs')}
+      </button>
+      <div class="save-result op-result"><div class="save-result-slot" id="dict-save-result" role="status" aria-live="polite" aria-atomic="true"></div></div>
     </div>
   `;
 }
@@ -5820,61 +6168,518 @@ function isDictRegisterable(d) {
   return true;
 }
 
+// 原文と訳が「同じ表記」か（例: 静岡fc → 静岡FC、sv リート → SV リート）。比べるときだけ Unicode NFKC・
+// 大文字小文字・空白の有無をそろえる。名前が実質変わっていない行を辞書へ増やさないための、
+// isDictRegisterable に足す除外条件（訳の失敗ではない。表・.lnc 出力・既存の辞書・インポートには使わない）。
+// 訳の欄に接頭辞（FC など）まで書いた行も、接頭辞つきの原文と比べる。
+function dictSameNotation(d) {
+  const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
+  const src = norm(d.originalName), tr = norm(d.translated);
+  return !!src && !!tr && (tr === src || tr === norm(`${d.prefix || ''}${d.originalName}`));
+}
+
+// 保存の結果に添える注記: 同じ表記で保存しなかった件数（保存件数には含めない）
+function dictSameNotes(same) {
+  return same > 0 ? [() => t('msg_dict_same_note', same)] : [];
+}
+
 function saveUserDictFromTable() {
   const userDict = getUserDict();
-  let count = 0, skipped = 0;
+  let count = 0, skipped = 0, same = 0;
   tableData.forEach(d => {
     if (d.edited && d.translated && d.nameWords) {
       if (!isDictRegisterable(d)) { skipped++; return; }
+      if (dictSameNotation(d)) { same++; return; }
       const key = d.originalName.toLowerCase();
       userDict[key] = d.translated;
       count++;
     }
   });
-  saveUserDict(userDict);
-  showAlert('success', skipped > 0 ? t('msg_savedict_skip', count, skipped) : t('msg_savedict', count));
+  const label = () => t('btn_savedict');
+  try {
+    saveUserDict(userDict);
+  } catch (err) {
+    // 保存領域不足などで書けなかった。成功とは見せず、記録はエラーログへ残す。
+    logError('saveUserDictFromTable', err);
+    showOpResult('dict-save-result', 'error', () => t('msg_savealldict_fail'), { label, notes: dictSameNotes(same) });
+    return;
+  }
+  // 以前は 0 件でも「0 件を保存しました」と成功に見せていた。書いた行が無いときは理由を出す。
+  // 手で直した行がすべて同じ表記だったときは「保存する行が無い（手で直した行だけを保存）」ではなく、保存できる行が無いと出す。
+  const msg = count === 0
+    ? (skipped > 0 ? () => t('msg_savedict_none_skip', skipped) : same > 0 ? () => t('msg_savealldict_none') : () => t('msg_savedict_none'))
+    : (skipped > 0 ? () => t('msg_savedict_skip', count, skipped) : () => t('msg_savedict', count));
+  showOpResult('dict-save-result', count === 0 ? 'warn' : 'success', msg, { label, notes: dictSameNotes(same) });
 }
 
 // 確定済みの訳をまとめて辞書へ（編集の有無を問わず、有効な翻訳すべて）
 function saveAllToDict() {
   const userDict = getUserDict();
-  let count = 0, skipped = 0;
+  let count = 0, skipped = 0, same = 0;
   tableData.forEach(d => {
     if (!isDictRegisterable(d)) { if ((d.translated || '').trim()) skipped++; return; }
+    if (dictSameNotation(d)) { same++; return; }
     userDict[d.originalName.toLowerCase()] = (d.translated || '').trim();
     count++;
   });
+  const label = () => t('btn_savealldict');
   try {
     saveUserDict(userDict);
   } catch (err) {
     // 保存領域不足などで書けなかった。成功とは見せず、記録はエラーログへ残す。
     logError('saveAllToDict', err);
-    showDictSaveResult('error', t('msg_savealldict_fail'));
+    showOpResult('dict-save-result', 'error', () => t('msg_savealldict_fail'), { label, notes: dictSameNotes(same) });
     return;
   }
-  // count は今回書き込んだ行数（既存語の上書きを含む）。新しく増えた語数ではない。
+  // count は今回書き込んだ行数（既存語の上書きを含む）。新しく増えた語数ではない。同じ表記で除外した行は含めない。
   const msg = count === 0
-    ? (skipped > 0 ? t('msg_savealldict_none_skip', skipped) : t('msg_savealldict_none'))
-    : (skipped > 0 ? t('msg_savealldict_skip', count, skipped) : t('msg_savealldict', count));
-  showDictSaveResult(count === 0 ? 'warn' : 'success', msg);
+    ? (skipped > 0 ? () => t('msg_savealldict_none_skip', skipped) : () => t('msg_savealldict_none'))
+    : (skipped > 0 ? () => t('msg_savealldict_skip', count, skipped) : () => t('msg_savealldict', count));
+  showOpResult('dict-save-result', count === 0 ? 'warn' : 'success', msg, { label, notes: dictSameNotes(same) });
 }
 
-// 「全件を辞書に追加」の結果を、押したボタンのすぐ上（表と操作行のあいだ）に出す。
-// ページ上部の #alert-area は書き換えない（高さが変わるとスクロールアンカーで画面位置がずれる）。
-// フォーカスもスクロールも動かさない。同じ結果が続いても毎回中身を作り直すので、
-// 読み上げは押すたびに起こり、時刻で押すたびの更新が目でも分かる。
-function showDictSaveResult(kind, msg) {
-  const box = document.getElementById('dict-save-result');
+// レビュー表の重複クラブ行を整理する（利用者が押したときだけ。AI への重複送信を防ぐ _runParse の処理とは別）。
+// 重複候補は、種別がクラブで、元のクラブ名（入力のままの名前）と有効な ID（数字）が両方同じ行だけ。
+// 似た名前・大文字小文字違い・訳が同じだけの行は同じクラブと推測しない。残す内容に差が無い後続の行だけを消し、
+// 訳・手修正・確認状態などが違う行は自動で捨てずに残す（件数を知らせる）。残った行は順序も中身も変えない。
+// 元の入力・辞書・出力欄（手編集を含む）は書き換えない。新しく生成する .lnc は整理後の表になる。
+function duplicateClubRows() {
+  const target = getTarget();
+  const contentsByClub = new Map();   // クラブ名と ID ごとに、見た内容の集合
+  const remove = new Set();
+  let keptDiff = 0;
+  tableData.forEach((d, i) => {
+    const id = String(d.id ?? '').trim();
+    const name = String(d.originalNameRaw ?? ((d.prefix ? d.prefix + ' ' : '') + (d.originalName || ''))).trim();
+    if ((d.entity || target) !== 'club' || !/^\d+$/.test(id) || !name) return;
+    const key = JSON.stringify([name, id]);
+    const content = JSON.stringify([d.prefix || '', d.translated || '', d.short || '', !!d.edited, d.reviewRequired || null,
+      !!d.reviewConfirmedAt, d.error || null, d.country || '', d.originalName || '']);
+    const seen = contentsByClub.get(key);
+    if (!seen) { contentsByClub.set(key, new Set([content])); return; }
+    if (seen.has(content)) { remove.add(i); return; }
+    seen.add(content);
+    keptDiff++;
+  });
+  return { remove, keptDiff };
+}
+
+function removeDuplicateClubs(btn) {
+  const label = () => t('btn_dedupe_clubs');
+  const slot = opSlotNear(btn, 'dict-save-result');
+  // 実行中は AI の結果を行番号で書くので、行を消さない
+  if (parseRunning) { showOpResult(slot, 'warn', () => t('msg_dedupe_busy'), { label }); return; }
+  const { remove, keptDiff } = duplicateClubRows();
+  const notes = keptDiff > 0 ? [() => t('msg_dedupe_kept_diff', keptDiff)] : [];
+  if (remove.size === 0) { showOpResult(slot, 'warn', () => t('msg_dedupe_none'), { label, notes }); return; }
+  const n = remove.size;
+  if (!confirm(t('msg_dedupe_confirm', n))) {
+    showOpResult(slot, 'cancel', () => t('msg_dedupe_cancelled'), { label });
+    return;
+  }
+  const gone = tableData.filter((d, i) => remove.has(i));
+  tableData = tableData.filter((d, i) => !remove.has(i));
+  // 件数の表示も消した行の分だけ減らす（AI は成功した行だけを数えている）
+  const stat = (id, f) => { const el = document.getElementById(id); if (el) el.textContent = String(Math.max(0, Number(el.textContent || 0) - gone.filter(f).length)); };
+  document.getElementById('stat-total').textContent = tableData.length;
+  stat('stat-dict', d => d.source === 'dict');
+  stat('stat-user', d => d.source === 'user');
+  stat('stat-ai', d => d.source === 'ai' && (d.translated || '').trim() && !isTransFailRow(d));
+  renderTable();
+  saveSession();
+  // 表を描き直すと押したボタンも作り直される。フォーカスが落ちたときだけ新しいボタンへ戻し（画面は動かさない）、結果は新しい欄へ。
+  const again = document.querySelector('#table-area > .btn-row:last-child button[onclick^="removeDuplicateClubs"]');
+  const ae = document.activeElement;
+  if (again && (!ae || ae === document.body || !ae.isConnected)) { try { again.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
+  // 生成済みの出力は整理前のまま（手編集も含めて書き換えない）。作り直しを案内する。
+  const out = document.getElementById('output');
+  if (out && out.value.split('\n').some(l => l.trim() && !l.trim().startsWith(';'))) notes.push(() => t('msg_dedupe_regen', t('btn_gen')));
+  showOpResult(again ? opSlotNear(again, 'dict-save-result') : 'dict-save-result', 'success', () => t('msg_dedupe_done', n), { label, notes, anchor: again || null });
+}
+
+// ============================
+// 操作の結果を、押したボタンのそばに出す
+// ============================
+// 結果欄（.save-result-slot）は操作グループごとに 1 つ: 実行（RUN）・画像（SHOT）・出力（OUT）・
+// 辞書ツール・表の下の操作行・辞書マネージャーの各枠。どれも押したボタンの後ろに置くので、
+// 結果が出ても押したボタンは動かない（Studio の入力ペインの下端だけは CSS でボタンの上に見せる）。
+// ページ上部の #alert-area は書き換えない（押した場所から遠く、高さが変わるとスクロールアンカーで
+// 画面位置もずれる）。フォーカスもスクロールも動かさない。
+// 同じ結果が続いても毎回中身を作り直すので、読み上げは押すたびに起こる。動きを減らす設定では
+// フェードが見えず、同じ秒の同じ結果は時刻も同じになるので、2 回目からは「n 回目」を添える。
+// 非同期の操作は開始時に欄の札（token）を取り、終わったときに札がまだ最新のときだけ書く。
+// あとから押した操作の結果を、先に始めた操作の遅い結果が上書きしない。
+// setLang は読み込みの途中でも呼ばれるので、ここの状態は var で先に存在させておく
+var opSeq = 0;
+var opState = new WeakMap();   // 欄 -> { token, press, kind, label, msg, notes, at }
+var OP_ICON = { success: 'i-check', info: 'i-check', cancel: 'i-stop', busy: 'i-refresh' };   // ほかは i-alert
+
+function opSlot(ref) {
+  return typeof ref === 'string' ? document.getElementById(ref) : ref;
+}
+
+// el（押したボタン・そのファイル欄）に一番近い結果欄。祖先をたどり、直下に欄を持つ最初の箱の欄を使う。
+function opSlotNear(el, fallbackId) {
+  for (let n = el && el.parentElement; n; n = n.parentElement) {
+    const slot = n.querySelector(':scope > .save-result > .save-result-slot');
+    if (slot) return slot;
+  }
+  return document.getElementById(fallbackId);
+}
+
+// kind: busy / success / warn（対象なし・注意）/ cancel（取消・中断）/ error / info。
+// msg・opts.label・opts.notes の各要素は、文字列か、言語を切り替えたときに作り直す関数（() => t(...)）。
+// opts.token: その札がまだ最新のときだけ書き、札は変えない（非同期の続き）。
+// opts.passive: 札を変えずに書く（実行中の別の操作の結果を捨てさせない「今は受け付けない」の知らせ）。
+// 戻り値は札（書かなかったら 0）。
+function showOpResult(ref, kind, msg, opts = {}) {
+  const box = opSlot(ref);
+  if (!box) return 0;
+  const prev = opState.get(box);
+  let st;
+  if (opts.token) {
+    if (!prev || prev.token !== opts.token || !box.isConnected) return 0;
+    st = prev;
+  } else {
+    const press = Number(box.dataset.press || 0) + 1;
+    box.dataset.press = String(press);
+    st = { token: opts.passive && prev ? prev.token : ++opSeq, press, anchor: opts.anchor !== undefined ? opts.anchor : opAnchorNow() };
+    opBegin(st.token);
+  }
+  if (opts.label !== undefined || !opts.token) st.label = opts.label || '';
+  st.kind = kind;
+  st.msg = msg;
+  st.notes = opts.notes ? opts.notes.slice() : [];
+  st.at = new Date();
+  opState.set(box, st);
+  renderOpResult(box, st);
+  opQueueReveal(box);
+  return st.token;
+}
+
+// 出ている結果は残したまま、その欄で待っている非同期の結果だけを無効にする
+function invalidateOpResult(ref) {
+  const box = opSlot(ref);
+  const st = box && opState.get(box);
+  if (st) st.token = ++opSeq;
+}
+
+// 結果欄を空にし、その欄で待っている非同期の結果も無効にする（クリアした内容の古い結果を残さない）
+function clearOpResult(ref) {
+  const box = opSlot(ref);
   if (!box) return;
-  const now = new Date();
-  const hms = [now.getHours(), now.getMinutes(), now.getSeconds()].map(v => String(v).padStart(2, '0')).join(':');
-  // 動きを減らす設定ではフェードが見えず、同じ秒の同じ結果は時刻も同じになる。2 回目からは
-  // 「何回目の操作か」を添えて、押すたびに文字が変わるようにする（件数とは別の言い方にする）。
-  const press = Number(box.dataset.press || 0) + 1;
-  box.dataset.press = String(press);
-  const nth = press > 1 ? ` <span class="save-result-nth">${escHtml(t('msg_savealldict_press', press))}</span>` : '';
-  box.dataset.state = kind;
-  box.innerHTML = `<span class="save-result-msg"><svg width="14" height="14" aria-hidden="true"><use href="#${kind === 'success' ? 'i-check' : 'i-alert'}"/></svg><span>${escHtml(msg)} <time dir="ltr" datetime="${now.toISOString()}">${hms}</time>${nth}</span></span>`;
+  opState.set(box, { token: ++opSeq, press: 0 });
+  box.dataset.press = '0';
+  delete box.dataset.state;
+  box.style.minBlockSize = '';
+  box.innerHTML = '';
+  if (opFloat && opFloat.box === box) opFloatHide();
+}
+
+function renderOpResult(box, st) {
+  const text = v => String((typeof v === 'function' ? v() : v) ?? '');
+  const at = st.at;
+  const hms = [at.getHours(), at.getMinutes(), at.getSeconds()].map(v => String(v).padStart(2, '0')).join(':');
+  const label = text(st.label);
+  const head = label ? `<b class="op-name">${escHtml(label)}</b> — ` : '';
+  const nth = st.press > 1 ? ` <span class="save-result-nth">${escHtml(t('msg_savealldict_press', st.press))}</span>` : '';
+  const notes = st.notes.map(n => `<span class="op-note">${escHtml(text(n))}</span>`).join('');
+  // 短い結果に替わっても欄を縮めない。ページやペインの末尾までスクロールしているとき、欄が縮むと中身が短く
+  // なってスクロールが詰められ、押したボタンが下へ動く。書き替える前の高さ（CSS の予約を含む）を下回らせない。
+  // 欄の幅が変わったとき（画面幅・レイアウトの切替）と、欄を空にしたときだけ戻す。
+  const w = Math.round(box.getBoundingClientRect().width);
+  if (String(w) !== box.dataset.keepW) { box.style.minBlockSize = ''; box.dataset.keepW = String(w); }
+  const before = box.getBoundingClientRect().height;
+  box.dataset.state = st.kind;
+  box.innerHTML = `<span class="save-result-msg"><svg width="14" height="14" aria-hidden="true"><use href="#${OP_ICON[st.kind] || 'i-alert'}"/></svg><span>${head}${escHtml(text(st.msg))} <time dir="ltr" datetime="${at.toISOString()}">${hms}</time>${nth}${notes}</span></span>`;
+  const keep = Math.max(before, box.getBoundingClientRect().height);
+  if (keep > 0) box.style.minBlockSize = keep + 'px';
+}
+
+// 言語を切り替えたら、出ている結果を新しい言語で書き直す（時刻・回数・札はそのまま）
+function refreshOpResults() {
+  if (!opState) return;
+  document.querySelectorAll('.save-result-slot[data-state]').forEach(box => {
+    const st = opState.get(box);
+    if (st && st.kind) renderOpResult(box, st);
+  });
+  opFloatRefresh();
+}
+
+// ============================
+// 結果欄が画面に見えないときは、同じ結果を画面の中へ一時的に出す
+// ============================
+// 押したボタンが画面の下端・固定バーのすぐ上にあると、ボタンの後ろの結果欄は画面の外（バーの下）になる。
+// コマンドパレットや Ctrl+Enter で実行したときは、ボタン自体が画面の外のことがある。Board の画像欄が
+// 閉じているときの Ctrl+V では、結果欄は閉じた中にあって見えない。
+// そのときだけ、結果欄の中身の写しを画面の中に出す（opFloat、1 つだけ。連打しても積み上げず中身を差し替える）。
+//   1. 押したボタンが見えていれば、そのすぐ上（入らなければすぐ下）。
+//   2. 入らない・ボタンが見えないときは、画面の下端（固定バーの上）か上端などの空いた場所。
+// 本文・表には一時的に重なってよいが、押したボタン・編集中の入力欄・主要な操作ボタン・固定バー・開いている
+// ダイアログの操作部品には重ねない（どこにも入らないときは重なりが最も小さい場所）。写しはポインターを
+// 通す（下の部品の操作を妨げない）。スクロールもフォーカスも動かさない。結果欄が見えたら消え、読める時間が
+// 過ぎても消える（結果欄の表示はそのまま残る）。
+// 読み上げは結果欄（role=status）が担い、写しは aria-hidden にする。結果欄が閉じた欄の中などで読み上げの
+// 対象にならないときだけ、#op-live が代わりに読む（同じ結果を 2 か所で読ませない）。
+// 古い非同期の結果は showOpResult が札で捨てるので、写しに出るのは結果欄に書かれた最新の結果だけ。
+// 写しは「いちばん新しく始まった操作」（opCurrent の札）の結果にだけ出す。別の操作が始まったら、前の操作の写しと
+// ダイアログの後に出す予定だった写しをその場で捨てる。前の操作が後から終わっても（札の続きで欄に書いても）、
+// 写しには戻さない（前の操作の結果は自分の欄に残る）。同じ操作の続き（札つきの書き込み・確認ダイアログの後）は
+// 札が同じなので別の操作として扱わない。
+var opFloat = { el: null, box: null, op: 0, anchor: null, timer: 0, frame: 0, track: 0, want: null, pending: null, on: false, seq: 0 };
+var opCurrent = 0;
+var opTrigger = null;   // 直前に押された要素と時刻（showOpResult の目印になる）
+
+function opBegin(token) {
+  opCurrent = token;
+  if (opFloat.box && opFloat.op !== token) opFloatHide();
+  if (opFloat.pending && opFloat.pending.op !== token) opFloat.pending = null;
+}
+
+document.addEventListener('click', e => {
+  const el = e.target && e.target.closest ? e.target.closest('button, a[href], summary, label, input, [role="button"]') : null;
+  if (el && !el.matches('input[type="file"]')) opTrigger = { el, at: performance.now() };
+}, true);
+// ダイアログが開いている間に出さなかった結果は、閉じたあとに出す
+document.addEventListener('close', () => {
+  const p = opFloat.pending;
+  opFloat.pending = null;
+  if (p && p.op === opCurrent && p.box.isConnected && performance.now() - p.at < 15000) opQueueReveal(p.box);
+}, true);
+
+// 結果の目印にする要素: 押した直後ならその要素、ファイル選択の後・閉じたダイアログの中のボタンだったときは
+// 今フォーカスのある要素（ダイアログは閉じると開いたボタンへフォーカスを戻す）
+function opAnchorFocus() {
+  const ae = document.activeElement;
+  return ae && ae !== document.body && ae !== document.documentElement ? ae : null;
+}
+function opAnchorNow() {
+  const tr = opTrigger;
+  const el = tr && tr.el.isConnected && performance.now() - tr.at < 1500 ? tr.el : null;
+  if (el && (!el.checkVisibility || el.checkVisibility())) return el;
+  return opAnchorFocus();
+}
+
+function opViewport() {
+  const vv = window.visualViewport;
+  const left = vv ? vv.offsetLeft : 0, top = vv ? vv.offsetTop : 0;
+  return { left, top, right: left + (vv ? vv.width : innerWidth), bottom: top + (vv ? vv.height : innerHeight) };
+}
+
+// el が画面の中にあり、ほかの物（固定バー・ペインの外・ダイアログの背景）に隠れていないか。
+// 配置を測れない環境（jsdom）では、閉じた欄・hidden の中でなければ見えているとみなす。
+function opShown(el, within) {
+  const box = within || el;
+  if (!el || !el.isConnected || box.closest('details:not([open]), [hidden]')) return false;
+  if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
+  if (typeof document.elementFromPoint !== 'function') return true;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return false;
+  const v = opViewport();
+  if (r.top < v.top - 0.5 || r.bottom > v.bottom + 0.5 || r.left < v.left - 0.5 || r.right > v.right + 0.5) return false;
+  const mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, dx = Math.min(6, r.width / 3), dy = Math.min(3, r.height / 3);
+  return [[r.left + dx, my], [r.right - dx, my], [mx, r.top + dy], [mx, r.bottom - dy]].every(([x, y]) => {
+    const h = document.elementFromPoint(x, y);
+    return !!h && (h === box || box.contains(h));
+  });
+}
+
+// 結果欄が読み上げの対象か（閉じた欄・非表示・inert の中では読まれない）
+function opSpoken(box) {
+  if (box.closest('details:not([open]), [hidden], [inert]')) return false;
+  return box.checkVisibility ? box.checkVisibility() : true;
+}
+
+// 写しにする中身: { op（操作の札）, kind, anchor, text, html }
+function opFloatSource(box) {
+  if (box.id === 'model-status') {
+    const m = modelStatusState.manual;
+    if (!m) return null;
+    const kind = { loading: 'busy', success: 'success', error: 'error' }[modelStatusState.state] || 'warn';
+    const label = t('btn_refresh_models');
+    const body = box.textContent.replace(/\s+/g, ' ').trim();
+    return { op: m.op, kind, anchor: m.anchor, text: `${label} — ${body}`, html: `<span class="save-result-msg"><svg width="14" height="14" aria-hidden="true"><use href="#${OP_ICON[kind] || 'i-alert'}"/></svg><span><b class="op-name">${escHtml(label)}</b> — ${escHtml(body)}</span></span>` };
+  }
+  const st = opState.get(box);
+  if (!st || !st.kind || !box.firstElementChild) return null;
+  return { op: st.token, kind: st.kind, anchor: st.anchor, text: box.textContent.replace(/\s+/g, ' ').trim(), html: box.innerHTML };
+}
+
+// その欄の今の結果を表す値（書き替わったら変わる）
+function opResultKey(box) {
+  const st = box.id === 'model-status' ? modelStatusState.manual : opState.get(box);
+  return st && st.at ? st.at.getTime() + ':' + (st.kind || modelStatusState.state) : '';
+}
+
+// 描き終わって配置が決まってから確かめる（同じフレームに複数書いたら最後の欄）
+function opQueueReveal(box) {
+  opFloat.seq++;
+  opFloat.want = box;
+  if (opFloat.frame) return;
+  const run = () => { opFloat.frame = 0; const b = opFloat.want; opFloat.want = null; if (b) opReveal(b); };
+  opFloat.frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16);
+}
+
+function opReveal(box, again) {
+  const src = box.isConnected && opFloatSource(box);
+  if (!src) return;
+  opFloat.pending = null;
+  const spoken = opSpoken(box);
+  if (!spoken) { const live = document.getElementById('op-live'); if (live && live.textContent !== src.text) live.textContent = src.text; }
+  // 後から別の操作が始まっていたら、この結果は自分の欄に残すだけで写しにしない（前の操作の遅い完了）
+  if (src.op !== opCurrent) { if (opFloat.box === box) opFloatHide(); return; }
+  const inner = box.querySelector('.save-result-msg') || box;
+  if (spoken && opShown(inner, box)) {
+    if (opFloat.box === box || again) { if (opFloat.box === box) opFloatHide(); return; }
+    // 結果の直後に画面が動くことがある（貼り付けた画像のサムネイルが少し遅れて出て、結果欄を画面の外へ押し出す）。
+    // 1.2 秒のあいだ描画ごとに確かめる（タイマーは使わない）。どこかで新しい結果が出た・この欄が書き替わった・
+    // 目印が画面から外れた（利用者が別の場所へ移った）ら確かめるのをやめる（古い結果を後から出さない）。
+    const key = opResultKey(box), seq = opFloat.seq, anchor = src.anchor, t0 = performance.now();
+    const watch = () => {
+      if (!box.isConnected || opFloat.seq !== seq || opCurrent !== src.op || opFloat.box === box || opResultKey(box) !== key) return;
+      if (anchor && !opShown(anchor)) return;
+      if (!opShown(inner, box)) { opReveal(box, true); return; }
+      if (performance.now() - t0 < 1200) requestAnimationFrame(watch);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(watch);
+    return;
+  }
+  // ほかのダイアログが開いている間は、その操作の邪魔をしない（閉じたら出す）
+  const modal = document.querySelector('dialog[open]');
+  if (modal && !modal.contains(box)) { opFloat.pending = { box, op: src.op, at: performance.now() }; return; }
+  opFloatShow(box, src);
+}
+
+function opFloatEl() {
+  if (opFloat.el && opFloat.el.isConnected) return opFloat.el;
+  const el = document.createElement('div');
+  el.className = 'op-float';
+  el.setAttribute('aria-hidden', 'true');
+  // 最上位の層（popover）に出す: 開いているダイアログ・ドロワーの背景・固定バーより上に見える
+  if (typeof el.showPopover === 'function') el.setAttribute('popover', 'manual');
+  else el.hidden = true;
+  document.body.appendChild(el);
+  return (opFloat.el = el);
+}
+
+function opFloatShow(box, src) {
+  const el = opFloatEl();
+  el.dataset.state = src.kind;
+  el.innerHTML = src.html;
+  if (el.hasAttribute('popover')) { try { if (!el.matches(':popover-open')) el.showPopover(); } catch (e) { /* noop */ } }
+  else el.hidden = false;
+  // 目印はこの操作で押したボタン。それが見えないときは、写しを出すこの時点のフォーカス（閉じたダイアログから
+  // 戻った先・パレットを閉じた後の入力欄）に決めて、同じ操作の間は固定する。あとでフォーカスが移っても、
+  // 写しを移った先（別のボタン）のそばへ付け替えない。
+  const keep = opFloat.box === box && opFloat.op === src.op;
+  opFloat.box = box;
+  opFloat.op = src.op;
+  if (!keep) { const f = opAnchorFocus(); opFloat.anchor = opShown(src.anchor) || !opShown(f) ? src.anchor : f; }
+  opFloatPlace();
+  // 読める時間: 長い文ほど長く（5〜12 秒）。実行中は結果が来るまでの目安として 8 秒。
+  clearTimeout(opFloat.timer);
+  opFloat.timer = setTimeout(opFloatHide, src.kind === 'busy' ? 8000 : Math.min(12000, Math.max(5000, 2500 + 70 * src.text.length)));
+  opFloatListen(true);
+}
+
+function opFloatHide() {
+  clearTimeout(opFloat.timer);
+  opFloat.box = null;
+  opFloat.op = 0;
+  opFloat.anchor = null;
+  opFloatListen(false);
+  const el = opFloat.el;
+  if (!el) return;
+  if (el.hasAttribute('popover')) { try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* noop */ } }
+  else el.hidden = true;
+  el.innerHTML = '';
+  delete el.dataset.state;
+}
+
+// 言語の切替: 出ている写しも新しい言語で書き直す（読み上げは結果欄・#op-live の更新に任せない）
+function opFloatRefresh() {
+  const box = opFloat && opFloat.box;
+  if (!box) return;
+  const src = box.isConnected && opFloatSource(box);
+  if (!src || src.op !== opFloat.op) { opFloatHide(); return; }
+  opFloat.el.dataset.state = src.kind;
+  opFloat.el.innerHTML = src.html;
+  opFloatPlace();
+}
+
+// 重ねてはいけない物: 押したボタンとその並びのボタン、編集中の入力欄、主要な操作ボタン、固定バー、開いているダイアログの操作部品
+function opGuardRects() {
+  const out = [];
+  const add = el => {
+    if (!el || !el.isConnected || (el.checkVisibility && !el.checkVisibility())) return;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push(r);
+  };
+  // 目印のほか、今フォーカスのある要素（押したボタン・編集中の入力欄）とその並びのボタンも
+  [opFloat.anchor, opAnchorFocus()].forEach(a => {
+    add(a);
+    if (a && a.parentElement) a.parentElement.querySelectorAll(':scope > :is(button, a.btn, label.btn)').forEach(add);
+  });
+  document.querySelectorAll('.btn-primary, .btn-stop, #copy-btn, .btn-save-lnc, #extract-btn, [data-bar], dialog[open] :is(button, input, select, textarea, a[href])').forEach(add);
+  return out;
+}
+
+function opFloatPlace() {
+  const el = opFloat.el;
+  if (!el || !opFloat.box || typeof document.elementFromPoint !== 'function') return;
+  const v = opViewport(), pad = 8;
+  el.style.maxInlineSize = Math.max(160, Math.min(440, v.right - v.left - 2 * pad)) + 'px';
+  el.style.left = v.left + 'px';
+  el.style.top = v.top + 'px';
+  const fr = el.getBoundingClientRect(), w = fr.width, h = fr.height;
+  const guard = opGuardRects();
+  const clampX = x => Math.min(Math.max(x, v.left + pad), v.right - pad - w);
+  const fits = y => y >= v.top + pad - 0.5 && y + h <= v.bottom - pad + 0.5;
+  const cands = [];
+  const a = opShown(opFloat.anchor) ? opFloat.anchor : null;
+  if (a) {
+    const r = a.getBoundingClientRect();
+    const x = clampX(getComputedStyle(a).direction === 'rtl' ? r.right - w : r.left);
+    cands.push([x, r.top - 6 - h], [x, r.bottom + 6]);
+  }
+  // ボタンのそばに入らない・ボタンが見えない: 画面の下端から上へ、空いた場所を探す（最後に上端）
+  const cx = clampX((v.left + v.right - w) / 2);
+  for (let y = v.bottom - pad - h; y > v.top + pad; y -= Math.max(16, h / 2)) cands.push([cx, y]);
+  cands.push([cx, v.top + pad]);
+  const overlap = ([x, y]) => guard.reduce((s, g) => s + Math.max(0, Math.min(x + w, g.right + 4) - Math.max(x, g.left - 4)) * Math.max(0, Math.min(y + h, g.bottom + 4) - Math.max(y, g.top - 4)), 0);
+  let best = null, bestCost = Infinity;
+  for (const c of cands) {
+    if (!fits(c[1])) continue;
+    const cost = overlap(c);
+    if (cost < bestCost) { best = c; bestCost = cost; }
+    if (cost === 0) break;
+  }
+  if (!best) best = [cx, Math.max(v.top + pad, v.bottom - pad - h)];
+  el.style.left = Math.round(best[0]) + 'px';
+  el.style.top = Math.round(best[1]) + 'px';
+}
+
+// 出ている間だけ: スクロール・画面の大きさ・フォーカスが変わったら置き直す（結果欄が見えたら消す）
+function opFloatTrack() {
+  if (opFloat.track) return;
+  opFloat.track = requestAnimationFrame(() => {
+    opFloat.track = 0;
+    const box = opFloat.box;
+    if (!box) return;
+    const inner = box.querySelector('.save-result-msg') || box;
+    if (!box.isConnected || (opSpoken(box) && opShown(inner, box))) opFloatHide();
+    else opFloatPlace();
+  });
+}
+
+function opFloatListen(on) {
+  if (opFloat.on === on || typeof requestAnimationFrame !== 'function') return;
+  opFloat.on = on;
+  const m = on ? 'addEventListener' : 'removeEventListener';
+  window[m]('scroll', opFloatTrack, { capture: true, passive: true });
+  window[m]('resize', opFloatTrack);
+  document[m]('focusin', opFloatTrack);
+  if (window.visualViewport) { visualViewport[m]('resize', opFloatTrack); visualViewport[m]('scroll', opFloatTrack); }
 }
 
 // 既存の .lnc を読み込んでテーブルに展開（往復編集）
@@ -5882,6 +6687,11 @@ function importLnc(event) {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file) return;
+  // 結果はファイル欄のそば（実行の操作行）の欄へ。読み終わるまでは「読み込み中」。
+  const slot = opSlotNear(event.target, 'op-result-run');
+  const label = () => t('btn_importlnc');
+  const token = showOpResult(slot, 'busy', () => t('op_busy_read'), { label });
+  const report = (kind, msg) => showOpResult(slot, kind, msg, { token });
   const reader = new FileReader();
   reader.onload = e => guardSync('importLnc', () => {
     const text = String(e.target.result || '');
@@ -5921,7 +6731,7 @@ function importLnc(event) {
       }
     });
     if (order.length === 0) {
-      showAlert('error', t('msg_lnc_none'));
+      report('warn', () => t('msg_lnc_none'));
       return;
     }
     tableData = order.map(id => {
@@ -5955,59 +6765,76 @@ function importLnc(event) {
     document.getElementById('stats-area').style.display = 'flex';
     renderTable();
     saveSession();
-    setStatus('done', t('msg_lnc_loaded', tableData.length));
-    showAlert('success', t('msg_lnc_loaded', tableData.length));
-  });
-  reader.onerror = () => logError('importLnc:read', reader.error || new Error('read failed'));
+    const n = tableData.length;
+    setStatus('done', t('msg_lnc_loaded', n));
+    report('success', () => t('msg_lnc_loaded', n));
+  }, msg => report('error', msg));
+  reader.onerror = () => {
+    logError('importLnc:read', reader.error || new Error('read failed'));
+    report('error', () => t('msg_file_read_fail'));
+  };
   reader.readAsText(file);
 }
 
-// 同期処理用のエラーガード
-function guardSync(context, fn) {
+// 同期処理用のエラーガード（onError は guard と同じ）
+function guardSync(context, fn, onError) {
   try { return fn(); }
   catch (err) {
     logError(context, err);
-    try { showAlert('error', t('msg_uncaught_full', (err && err.message) || String(err))); } catch {}
+    const text = () => t('msg_uncaught_full', (err && err.message) || String(err));
+    try { if (onError) onError(text); else showAlert('error', text()); } catch {}
   }
 }
 
-function clearUserDict() {
+function clearUserDict(btn) {
+  const slot = opSlotNear(btn, 'dict-save-result');
+  const label = () => t('btn_resetdict');
   if (confirm(t('msg_confirm_resetdict'))) {
     localStorage.removeItem('fm_user_dict');
     updateDictCount();
-    showAlert('success', t('msg_resetdict'));
+    showOpResult(slot, 'success', () => t('msg_resetdict'), { label });
+  } else {
+    // 確認画面で取り消した。何も変えていないことを伝える（完了とは言わない）。
+    showOpResult(slot, 'cancel', () => t('msg_op_cancelled_nochange'), { label });
   }
 }
 
 // キーがカタカナ（＝原語でない）の不要エントリを掃除する。
 // 原語キーは必ずラテン文字（A-Z a-z）を含むので、ラテン文字を含まないキーを削除対象とする。
-function cleanupUserDict() {
+function cleanupUserDict(btn) {
+  const slot = opSlotNear(btn, 'op-result-dict');
+  const label = () => t('btn_dictcleanup');
+  const say = (kind, msg) => showOpResult(slot, kind, msg, { label });
   const userDict = getUserDict();
   const keys = Object.keys(userDict);
-  if (keys.length === 0) { showAlert('warn', t('msg_dictcleanup_empty')); return; }
+  if (keys.length === 0) { say('warn', () => t('msg_dictcleanup_empty')); return; }
 
   // ラテン文字を含まないキー（カタカナ・かな・漢字・記号・数字のみ）は、原語が無い無効エントリ
   const toDelete = keys.filter(k => !/[A-Za-z]/.test(k));
 
-  if (toDelete.length === 0) { showAlert('success', t('msg_dictcleanup_none')); return; }
-  if (!confirm(t('msg_dictcleanup_confirm', toDelete.length))) return;
+  if (toDelete.length === 0) { say('warn', () => t('msg_dictcleanup_none')); return; }
+  if (!confirm(t('msg_dictcleanup_confirm', toDelete.length))) { say('cancel', () => t('msg_op_cancelled_nochange')); return; }
 
   toDelete.forEach(k => { delete userDict[k]; });
   saveUserDict(userDict);
   updateDictCount();
-  showAlert('success', t('msg_dictcleanup_done', toDelete.length, Object.keys(userDict).length));
+  const left = Object.keys(userDict).length;
+  say('success', () => t('msg_dictcleanup_done', toDelete.length, left));
 }
 
 // ユーザー辞書をJSONでダウンロード
-function downloadUserDict() {
+// 保存が終わったかはブラウザから分からないので、「ダウンロードを始めた」とだけ伝える。
+function downloadUserDict(btn) {
+  const slot = opSlotNear(btn, 'op-result-dict');
+  const label = () => t('btn_dictdl');
   const dict = getUserDict();
   const count = Object.keys(dict).length;
   if (count === 0) {
-    showAlert('error', t('msg_dict_empty'));
+    showOpResult(slot, 'warn', () => t('msg_dict_empty'), { label });
     return;
   }
   downloadBlob(new Blob([JSON.stringify(dict, null, 2)], { type: 'application/json;charset=utf-8' }), 'fm_user_dict.json');
-  showAlert('success', t('msg_dict_dl', count));
+  showOpResult(slot, 'success', () => t('msg_dict_dl', count), { label });
 }
 
 // JSONファイルからユーザー辞書をインポート
@@ -6022,40 +6849,51 @@ function importUserDict(event) {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  if (dictImportBusy) { showAlert('warn', t('msg_import_busy')); return; }
+  // 結果は、押した「辞書をインポート」のそば（ファイル欄と同じ操作行・ツール行）の欄へ
+  const slot = opSlotNear(input, 'op-result-dict');
+  const label = () => t('btn_dictimport');
+  // 処理中の取り込みの結果は捨てさせない（passive）
+  if (dictImportBusy) { showOpResult(slot, 'warn', () => t('msg_import_busy'), { label, passive: true }); return; }
   dictImportBusy = true;
   const opener = document.activeElement;
+  const token = showOpResult(slot, 'busy', () => t('op_busy_read'), { label });
+  const report = (kind, msg) => showOpResult(slot, kind, msg, { token });
 
   const reader = new FileReader();
   reader.onload = e => {
-    runDictImport(e.target.result, file.name, opener)
-      .catch(err => logError('importUserDict', err))
+    runDictImport(e.target.result, file.name, opener, report)
+      .catch(err => {
+        logError('importUserDict', err);
+        report('error', () => t('msg_uncaught_full', (err && err.message) || String(err)));
+      })
       .finally(() => { dictImportBusy = false; });
   };
   reader.onerror = () => {
     dictImportBusy = false;
     logError('importUserDict:read', reader.error || new Error('read failed'));
-    showAlert('error', t('msg_json_fail'));
+    report('error', () => t('msg_json_fail'));
   };
   reader.readAsText(file);
 }
 
-async function runDictImport(text, fileName, opener) {
+// report(kind, msg): 結果の出し先。省略時は辞書ツールの欄。
+async function runDictImport(text, fileName, opener, report) {
+  if (!report) report = (kind, msg) => showOpResult('op-result-dict', kind, msg, { label: () => t('btn_dictimport') });
   let imported;
   try {
     imported = JSON.parse(text);
   } catch {
-    showAlert('error', t('msg_json_fail'));
+    report('error', () => t('msg_json_fail'));
     return;
   }
   // 形式チェック: { "key": "value", ... } のフラットなオブジェクトのみ受け付ける
   if (typeof imported !== 'object' || imported === null || Array.isArray(imported)) {
-    showAlert('error', t('msg_badformat'));
+    report('error', () => t('msg_badformat'));
     return;
   }
   const entries = Object.entries(imported).filter(([k, v]) => typeof k === 'string' && typeof v === 'string');
   if (entries.length === 0) {
-    showAlert('error', t('msg_no_entries'));
+    report('warn', () => t('msg_no_entries'));
     return;
   }
 
@@ -6066,7 +6904,7 @@ async function runDictImport(text, fileName, opener) {
     if (mode === 'replace') mode = await askDictReplace(existingCount, entries.length);
     restoreDictImportFocus(opener);
     if (mode !== 'merge' && mode !== 'replace') {
-      showAlert('warn', t('msg_import_cancelled'));
+      report('cancel', () => t('msg_import_cancelled'));
       return;
     }
   }
@@ -6083,8 +6921,8 @@ async function runDictImport(text, fileName, opener) {
 
   saveUserDict(merged);
   const total = Object.keys(merged).length;
-  showAlert('success',
-    t('msg_import_done', mode === 'merge' ? t('mode_merge') : t('mode_replace'), added, updated, total)
+  report('success',
+    () => t('msg_import_done', mode === 'merge' ? t('mode_merge') : t('mode_replace'), added, updated, total)
   );
 }
 
@@ -6211,12 +7049,18 @@ function restoreDictImportFocus(opener) {
 // ============================
 // .lnc 生成
 // ============================
+// 生成・コピー・保存・エラーログの結果は、出力の操作行の欄へ
+function outResult(kind, msg, opts = {}) {
+  return showOpResult('op-result-out', kind, msg, opts);
+}
 function generateLnc() {
-  return guard('generateLnc', _generateLnc);
+  const label = () => t('btn_gen');
+  return guard('generateLnc', _generateLnc, msg => outResult('error', msg, { label }));
 }
 function _generateLnc() {
+  const label = () => t('btn_gen');
   if (!tableData.length) {
-    showAlert('error', t('msg_parse_first'));
+    outResult('warn', () => t('msg_parse_first'), { label });
     return;
   }
 
@@ -6263,11 +7107,14 @@ function _generateLnc() {
   updateOutputInfo();
   saveSession();
   const warns = [];
-  if (failed > 0) warns.push(t('warn_transfail_skipped', failed));
-  if (held > 0) warns.push(t('warn_review_skipped', held));
-  if (dropped > 0) warns.push(t('warn_sanitized', dropped));
-  if (legacySessionUnbacked !== null) warns.push(t('warn_session_unsaved'));
-  if (warns.length) showAlert('warn', warns.join('  ｜  '));
+  if (failed > 0) warns.push(() => t('warn_transfail_skipped', failed));
+  if (held > 0) warns.push(() => t('warn_review_skipped', held));
+  if (dropped > 0) warns.push(() => t('warn_sanitized', dropped));
+  if (legacySessionUnbacked !== null) warns.push(() => t('warn_session_unsaved'));
+  // 出力した行数（コメント・空行を除く）。1 行も無ければ「出力できる行が無い」と伝える。
+  const n = lines.filter(l => l.trim() && !l.startsWith(';')).length;
+  if (n === 0) outResult('warn', () => t('msg_gen_none'), { label, notes: warns });
+  else outResult(warns.length ? 'warn' : 'success', () => t('msg_gen_done', n), { label, notes: warns });
 }
 
 // .lnc 用に名前を安全化：区切り記号のダブルクォートを除去し、制御文字・改行を空白に
@@ -6297,25 +7144,27 @@ function updateOutputInfo() {
 }
 
 // .lncファイルとしてダウンロード
+// 保存が終わったかはブラウザから分からないので、「ダウンロードを始めた」とだけ伝える。
 function downloadLnc() {
+  const label = () => t('btn_savelnc');
   const text = document.getElementById('output').value;
-  if (!text.trim()) { showAlert('error', t('msg_gen_first')); return; }
+  if (!text.trim()) { outResult('warn', () => t('msg_gen_first'), { label }); return; }
   downloadBlob(new Blob([toCRLF(text)], { type: 'text/plain;charset=utf-8' }), 'club_names.lnc');
-  showAlert('success', t('msg_lnc_saved'));
+  outResult('success', () => t('msg_lnc_saved'), { label });
 }
 
+// 結果は出力の操作行の欄に出す。以前はボタンの文言を 1.8 秒だけ差し替えていたが、
+// 文言の長さでボタンの幅が変わって隣のボタンが動き、読み上げも無かった。
 async function copyOutput() {
+  const label = () => t('btn_copy');
   const text = document.getElementById('output').value;
-  if (!text) { showAlert('error', t('msg_gen_first')); return; }
+  if (!text) { outResult('warn', () => t('msg_gen_first'), { label }); return; }
+  const token = outResult('busy', () => t('op_busy'), { label });
   try {
     await navigator.clipboard.writeText(toCRLF(text));
-    const btn = document.getElementById('copy-btn');
-    const orig = btn.innerHTML;
-    btn.innerHTML = `<svg width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg><span>${escHtml(t('msg_copy_ok'))}</span>`;
-    btn.classList.add('copy-ok');
-    setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copy-ok'); }, 1800);
+    outResult('success', () => t('msg_copy_ok'), { token });
   } catch {
-    showAlert('error', t('msg_copy_fail'));
+    outResult('error', () => t('msg_copy_fail'), { token });
   }
 }
 
@@ -6367,6 +7216,22 @@ function clearAll() {
   renderTable();
   clearAlert();
   setStatus('', t('status_idle'));
+}
+
+// 「クリア」ボタン。消した内容の古い結果（出力・画像の欄）も消し、実行の欄で何をしたかを伝える。
+// 消す物が無かったときは、無反応に見えないように理由を出す。
+function onClearAllClick() {
+  const had = !!(document.getElementById('raw-input').value || document.getElementById('output').value
+    || tableData.length || loadedImages.length);
+  const extracting = !!extractRun;
+  clearAll();
+  clearOpResult('op-result-out');
+  // 画像欄の結果はレイアウトによってはクリアのボタンより上にあるので、消さない（消すとボタンが上へ動く）。
+  // 抽出中だったら中断として書き直し、どちらの場合も待っている抽出の結果は入れない。
+  if (extracting) showOpResult('op-result-shot', 'cancel', () => t('msg_extract_cancelled'), { label: () => t('btn_extract') });
+  else invalidateOpResult('op-result-shot');
+  showOpResult('op-result-run', had ? 'success' : 'warn', had ? () => t('msg_clear_done') : () => t('msg_clear_none'),
+    { label: () => t('btn_clear') });
 }
 
 function escHtml(str) {
@@ -6882,7 +7747,7 @@ FMUX.registerLayout('deck', function (ctx) {
     { k: 'btn_copy', run: click('#copy-btn') },
     { k: 'btn_savelnc', run: click('.btn-save-lnc') },
     { k: 'btn_importlnc', run: function () { document.getElementById('lnc-import').click(); } },
-    { k: 'ui_cmd_clear', run: function () { clearAll(); } },
+    { k: 'ui_cmd_clear', run: function () { onClearAllClick(); } },
     { k: 'btn_refresh_models', run: click('#model-refresh-btn') },
     { k: 'ui_cmd_attn', run: function () { var c = document.querySelector('#table-area input[type="checkbox"]'); if (c) c.click(); } },
     { k: 'ui_cmd_dict', run: function () { location.hash = 'dict'; } },
