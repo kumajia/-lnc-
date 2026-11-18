@@ -347,3 +347,6 @@ No additional fields are required for this use case.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for version history.
+
+---
+**Support:** FMlncGen is free to use and will remain free. If it saved you time, you can support its continued development on [Ko-fi](https://ko-fi.com/kumajia) — completely optional.

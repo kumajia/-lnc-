@@ -378,3 +378,6 @@ fm_id,club_name
 ## 変更履歴
 
 各バージョンの変更点は [CHANGELOG.md](CHANGELOG.md) を参照してください。
+
+---
+**支援：** FMlncGenは無料で公開しています。役に立ったら、[Ko-fi](https://ko-fi.com/kumajia)から開発継続のための任意の支援をいただけると嬉しいです（支援は完全に任意です）。
